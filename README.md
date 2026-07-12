@@ -63,9 +63,13 @@ Whether you’re a researcher, startup, or precision-agriculture developer, Plan
 
 ## 🧬 Supported Models
 
-PlantDoc-Predictor includes a diverse **model zoo of pretrained CNN architectures** fine-tuned on the **PlantVillage 38-class plant disease dataset** in 0.2.1 version onwards.
+PlantDoc-Predictor includes a diverse **model zoo of pretrained CNN and transformer architectures** across **multiple datasets**. Models are automatically downloaded from the remote registry when first used, making them ready for **plug-and-play inference**.
 
-These models are automatically downloaded from the remote registry when first used, making them ready for **plug-and-play inference**.
+Use any model by name via `Predictor(model_name=...)`, or pick a whole dataset with `Predictor(dataset=...)` to get its default model.
+
+### 🌱 PlantVillage — 38-class dataset
+
+The original model zoo, fine-tuned on the **PlantVillage 38-class** dataset (0.2.1+). Select with `Predictor(dataset="plantvillage")` (also the library default). Default model: **`rec_add_attention_v1`**.
 
 | Model Name | Input Size | Accuracy | Framework | Description |
 |-------------|-------------|-----------|-----------|--------------|
@@ -105,6 +109,22 @@ These models are automatically downloaded from the remote registry when first us
 | **VGG16 v1** | 224×224 | 96.8% | vgg16_v1 | Classic deep CNN architecture useful for benchmarking experiments |
 | **VGG19 v1** | 224×224 | 98.98% | vgg19_v1 | Deeper VGG architecture providing strong classification performance |
 | **AlexNet v1** | 224×224 | 92.8% | alexnet_v1 | Early CNN architecture useful as a historical baseline model | -->
+
+### 🌾 Rice Disease Detection — 6-class dataset  *(1.1.0+)*
+
+**7 PyTorch (timm)** models fine-tuned on a **6-class** rice-leaf dataset — `Bacterial Leaf Blight`, `Brown Spot`, `Healthy Rice Leaf`, `Leaf Blast`, `Leaf scald`, `Sheath Blight`. Select with `Predictor(dataset="rice")`. Default model: **`rice_swin_base_v1`**. Labels come straight from each checkpoint's embedded `class_to_idx`.
+
+| Model Name | `model_name` | Input Size | Accuracy | Framework | Description |
+|-------------|--------------|------------|----------|-----------|-------------|
+| **Swin-Base** *(default)* | `rice_swin_base_v1` | 224×224 | — | PyTorch | Swin-Base (patch4, window7) fine-tuned on Rice 6-class |
+| **Swin-Tiny** | `rice_swin_tiny_v1` | 224×224 | — | PyTorch | Lightweight Swin Transformer |
+| **DeiT3-Base** | `rice_deit3_base_v1` | 224×224 | **96.74%** | PyTorch | Data-efficient image transformer (patch16) |
+| **ViT-Small** | `rice_vit_small_v1` | 224×224 | — | PyTorch | Vision Transformer small (patch16) |
+| **DenseNet-121** | `rice_densenet121_v1` | 224×224 | 94.78% | PyTorch | Dense connectivity CNN |
+| **ResNet-101** | `rice_resnet101_v1` | 224×224 | — | PyTorch | Deep residual network |
+| **RegNetY-160** | `rice_regnety_160_v1` | 224×224 | — | PyTorch | RegNetY design-space CNN |
+
+> See the **Multi-Dataset Support** section above for a runnable example that compares all 7 models on one image. Accuracies shown are the measured validation figures; `—` means not benchmarked yet.
 
 ---
 
