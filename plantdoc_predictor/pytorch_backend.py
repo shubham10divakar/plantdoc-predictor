@@ -15,6 +15,38 @@ import torch.nn as nn
 from torchvision import transforms
 
 
+# =========================================================================
+# MLP-head checkpoint format (rice disease models)
+#
+# These checkpoints wrap a headless timm backbone (num_classes=0) with a
+# custom MLP head. The reconstruction below MUST match the training script
+# exactly, or load_state_dict will fail. The bundle is self-describing:
+# it carries model_name, in_features, num_classes and class_to_idx, so no
+# separate labels file is required.
+# =========================================================================
+def _build_mlp_head(in_features, num_classes):
+    """Uniform MLP head — must match the rice training script exactly."""
+    return nn.Sequential(
+        nn.Linear(in_features, 1024),
+        nn.ReLU(inplace=True),
+        nn.Linear(1024, 512),
+        nn.ReLU(inplace=True),
+        nn.Linear(512, num_classes),
+    )
+
+
+class _ModelWithMLPHead(nn.Module):
+    """Headless timm backbone + custom MLP head (rice checkpoint format)."""
+
+    def __init__(self, backbone, mlp_head):
+        super().__init__()
+        self.backbone = backbone
+        self.mlp_head = mlp_head
+
+    def forward(self, x):
+        return self.mlp_head(self.backbone(x))
+
+
 class PyTorchBackend:
     def __init__(
     self,
@@ -34,9 +66,22 @@ class PyTorchBackend:
         weights_only=False)
         
         # =========================================
+        # CASE 0: MLP-head bundle (rice disease models)
+        # Detected by `in_features` + `state_dict`, which the older
+        # checkpoints below never carry. Checked first so that rice Swin
+        # models don't get misrouted into _load_swin_model.
+        # =========================================
+        self._bundle_class_to_idx = None
+        if (isinstance(bundle, dict)
+                and "in_features" in bundle
+                and "state_dict" in bundle):
+            self.model = self._load_mlp_head_model(bundle)
+            self._bundle_class_to_idx = bundle.get("class_to_idx")
+
+        # =========================================
         # CASE 1: Bundle format (correct format)
         # =========================================
-        if isinstance(bundle, dict) and "model_name" in bundle:
+        elif isinstance(bundle, dict) and "model_name" in bundle:
 
             model_name = bundle["model_name"]
 
@@ -104,6 +149,22 @@ class PyTorchBackend:
             elif isinstance(data, dict):
                 idx_to_class = {v: k for k, v in data.items()}
                 self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+
+        # No labels file: derive them from the checkpoint's class_to_idx
+        # (self-describing rice bundles). Index order matches training.
+        elif self._bundle_class_to_idx:
+            idx_to_class = {v: k for k, v in self._bundle_class_to_idx.items()}
+            self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+
+    def _load_mlp_head_model(self, bundle):
+        """Rebuild a headless timm backbone + custom MLP head, then load weights."""
+        backbone = timm.create_model(
+            bundle["model_name"], pretrained=False, num_classes=0
+        )
+        mlp_head = _build_mlp_head(bundle["in_features"], bundle["num_classes"])
+        model = _ModelWithMLPHead(backbone, mlp_head)
+        model.load_state_dict(bundle["state_dict"])
+        return model
 
     def _load_swin_model(self, bundle):
         model = timm.create_model(
@@ -246,10 +307,11 @@ class PyTorchBackend:
             ])
 
         # -----------------------------------
-        # RegNet — standard ImageNet eval protocol
-        # (resize to 256, center-crop to model input size)
+        # RegNet / Rice — standard ImageNet eval protocol
+        # (resize short edge to 256, center-crop to model input size).
+        # Matches the rice training/eval transform exactly.
         # -----------------------------------
-        elif self.preprocessing_type == "regnet":
+        elif self.preprocessing_type in ("regnet", "rice"):
             short_edge = int(self.input_size[0] * 256 / 224)
             transform = transforms.Compose([
                 transforms.Resize(short_edge),

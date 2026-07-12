@@ -131,6 +131,7 @@ class GuardedPredictor:
         model_name=None,
         model_path=None,
         label_path=None,
+        dataset=None,
         guard_threshold=0.5,
         min_confidence=0.0,
         verbose=False,
@@ -143,6 +144,7 @@ class GuardedPredictor:
             model_name=model_name,
             model_path=model_path,
             label_path=label_path,
+            dataset=dataset,
             verbose=verbose,
         )
         self.model_name = self._predictor.model_name

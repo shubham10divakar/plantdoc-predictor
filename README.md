@@ -133,21 +133,45 @@ Stay tuned for future releases as the **PlantDoc Model Zoo continues to grow. �
 
 ---
 
-### 🌍 Upcoming Dataset Support
+### 🌍 Multi-Dataset Support
 
-All models currently in the registry are trained on **PlantVillage** — a controlled lab dataset of 38 classes. We are actively expanding to include models trained on **real-world, field-condition datasets** covering a wider range of crops and geographies.
+PlantDoc-Predictor now ships models across **multiple datasets**, selectable through a single `dataset` argument. When you don't specify anything, it defaults to **PlantVillage** (backward-compatible).
 
 | Dataset | Classes | Images | Crops | Notes |
 |---------|---------|--------|-------|-------|
-| **PlantVillage** | 38 | ~54K | 14 crops | ✅ Current — lab-condition images |
+| **PlantVillage** | 38 | ~54K | 14 crops | ✅ Available — lab-condition images (23 models) |
+| **Rice Leaf Disease** | 6 | ~3.8K | Rice | ✅ Available — 7 PyTorch models (bacterial leaf blight, brown spot, healthy, leaf blast, leaf scald, sheath blight) |
 | **PlantDoc** | 27 | ~2.6K | 13 crops | 🔜 Real-world field images, more challenging |
-| **Rice Leaf Disease** | 3 | ~120 | Rice | 🔜 Bacterial blight, brown spot, leaf smut |
 | **Cassava Leaf Disease** | 5 | ~21K | Cassava | 🔜 Kaggle competition dataset, field images |
 | **Citrus Disease** | 5 | ~759 | Citrus | 🔜 Blackspot, canker, greening, healthy |
 | **Wheat Disease** | 3+ | varies | Wheat | 🔜 Rust, septoria, yellow rust |
 | **Corn / Maize Disease** | 4 | ~3K | Maize | 🔜 Blight, common rust, gray leaf spot |
 
-> 📌 The `dataset` field is already present in `model_registry.json` for every model — when multi-dataset models land, you will be able to filter by dataset directly via the API.
+#### Using datasets
+
+```python
+from plantdoc_predictor import Predictor, list_datasets
+
+list_datasets()                                  # show all supported datasets
+
+# Rice — auto-picks the dataset's default model (Swin-Base)
+rice = Predictor(dataset="rice")
+print(rice.predict("rice_leaf.jpg"))             # -> {'label': 'Leaf Blast', 'confidence': 0.97, ...}
+
+# Pick a specific rice model
+p = Predictor(model_name="rice_deit3_base_v1")
+
+# Nothing specified -> PlantVillage default (unchanged behaviour)
+Predictor().predict("leaf.jpg")
+```
+
+```bash
+plantdoc datasets                      # list datasets + default models
+plantdoc models --dataset rice         # list only rice models
+plantdoc predict rice_leaf.jpg --dataset rice
+```
+
+> 📌 Each dataset lives in its own `<dataset>_registry.json` under `plantdoc_predictor/models/`, auto-discovered and merged at load time. Adding a new dataset is a pure data change — no code edits. Rice labels are read directly from each checkpoint's embedded `class_to_idx`.
 
 ---
 

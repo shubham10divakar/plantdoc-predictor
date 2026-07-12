@@ -7,7 +7,7 @@ with io.open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="plantdoc-predictor",
-    version="1.0.4",
+    version="1.1.0",
     author="Subham Divakar",
     author_email="shubham.divakar@gmail.com",
     description="A Python library for predicting plant diseases from leaf images using trained deep learning models.",

@@ -74,23 +74,63 @@ def cli():
 # ---------------------------------------------------------------------------
 
 @cli.command("models")
-def models_cmd():
+@click.option("--dataset", "-d", default=None, help="Filter models by dataset (e.g. rice).")
+def models_cmd(dataset):
     """List all available pre-trained models."""
     from plantdoc_predictor.predictor import load_model_registry
 
     registry = load_model_registry()
+    if dataset:
+        registry = [m for m in registry if m.get("dataset", "").lower() == dataset.lower()]
 
+    title = "Available Models" + (f" — dataset '{dataset}'" if dataset else "")
     click.echo()
-    click.echo(f"  Available Models ({len(registry)})")
+    click.echo(f"  {title} ({len(registry)})")
     _divider()
-    click.echo(f"  {'NAME':<28} {'FRAMEWORK':<10} {'INPUT':<10} ACCURACY")
+    click.echo(f"  {'NAME':<24} {'DATASET':<14} {'FRAMEWORK':<10} {'INPUT':<10} ACCURACY")
     _divider()
+
+    if not registry:
+        click.echo(click.style(f"  No models found for dataset '{dataset}'.", fg="yellow"))
+        _divider()
+        click.echo()
+        return
 
     for m in registry:
         acc = f"{m.get('accuracy', 0) * 100:.2f}%" if "accuracy" in m else "N/A"
         size = f"{m['input_size'][0]}x{m['input_size'][1]}"
         fw = m.get("framework", "keras")
-        click.echo(f"  {m['name']:<28} {fw:<10} {size:<10} {acc}")
+        ds = m.get("dataset", "?")
+        click.echo(f"  {m['name']:<24} {ds:<14} {fw:<10} {size:<10} {acc}")
+
+    _divider()
+    click.echo()
+
+
+# ---------------------------------------------------------------------------
+# plantdoc datasets
+# ---------------------------------------------------------------------------
+
+@cli.command("datasets")
+def datasets_cmd():
+    """List all supported datasets and their default model."""
+    from plantdoc_predictor.predictor import load_datasets, load_model_registry
+
+    datasets = load_datasets()
+    registry = load_model_registry()
+
+    click.echo()
+    click.echo(f"  Supported Datasets ({len(datasets)})")
+    _divider()
+    click.echo(f"  {'KEY':<14} {'NAME':<22} {'CLASSES':<8} {'MODELS':<7} DEFAULT MODEL")
+    _divider()
+
+    for key, info in datasets.items():
+        n_models = sum(1 for m in registry if m.get("dataset") == key)
+        name = info.get("display_name", key)
+        n_classes = str(info.get("num_classes", "?"))
+        default_model = info.get("default_model", "?")
+        click.echo(f"  {key:<14} {name:<22} {n_classes:<8} {n_models:<7} {default_model}")
 
     _divider()
     click.echo()
@@ -102,39 +142,41 @@ def models_cmd():
 
 @cli.command("predict")
 @click.argument("input_path")
-@click.option("--model",  "-m", default="mobilenetv2_v1", show_default=True, help="Model name from registry.")
+@click.option("--model",  "-m", default=None,                                 help="Model name from registry. Overrides --dataset.")
+@click.option("--dataset", "-d", default=None,                                help="Dataset to use (e.g. rice). Picks that dataset's default model. Defaults to plantvillage.")
 @click.option("--top-k", "-k", default=1, show_default=True, type=int,       help="Number of top predictions.")
 @click.option("--output", "-o", default=None,                                 help="Save batch results (.csv or .json).")
 @click.option("--json",  "as_json", is_flag=True,                             help="Print result as JSON (single image).")
 @click.option("--guard", is_flag=True,                                        help="Reject non-leaf images via the CLIP guard (GuardedPredictor).")
 @click.option("--guard-threshold", default=0.5, show_default=True, type=float, help="CLIP leaf-score cutoff (used with --guard).")
 @click.option("--min-confidence", default=0.0, show_default=True, type=float,  help="Disease-model confidence floor (used with --guard).")
-def predict_cmd(input_path, model, top_k, output, as_json, guard, guard_threshold, min_confidence):
+def predict_cmd(input_path, model, dataset, top_k, output, as_json, guard, guard_threshold, min_confidence):
     """Predict disease from IMAGE path or FOLDER (auto-detects batch mode)."""
     if os.path.isdir(input_path):
-        _batch(input_path, model, top_k, output, guard, guard_threshold, min_confidence)
+        _batch(input_path, model, dataset, top_k, output, guard, guard_threshold, min_confidence)
     else:
-        _single(input_path, model, top_k, as_json, guard, guard_threshold, min_confidence)
+        _single(input_path, model, dataset, top_k, as_json, guard, guard_threshold, min_confidence)
 
 
 # ---------------------------------------------------------------------------
 # Single-image prediction
 # ---------------------------------------------------------------------------
 
-def _single(input_path, model_name, top_k, as_json,
+def _single(input_path, model_name, dataset, top_k, as_json,
             guard=False, guard_threshold=0.5, min_confidence=0.0):
     try:
         if guard:
             from plantdoc_predictor import GuardedPredictor
             p = GuardedPredictor(
                 model_name=model_name,
+                dataset=dataset,
                 guard_threshold=guard_threshold,
                 min_confidence=min_confidence,
                 verbose=False,
             )
         else:
             from plantdoc_predictor import Predictor
-            p = Predictor(model_name=model_name, verbose=False)
+            p = Predictor(model_name=model_name, dataset=dataset, verbose=False)
         result = p.predict(input_path, top_k=max(top_k, 1))
     except Exception as e:
         click.echo(click.style(f"  Error: {e}", fg="red"), err=True)
@@ -182,7 +224,7 @@ def _single(input_path, model_name, top_k, as_json,
 # Batch prediction (folder)
 # ---------------------------------------------------------------------------
 
-def _batch(input_path, model_name, top_k, output,
+def _batch(input_path, model_name, dataset, top_k, output,
            guard=False, guard_threshold=0.5, min_confidence=0.0):
     exts = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".webp"}
     images = sorted([
@@ -200,19 +242,23 @@ def _batch(input_path, model_name, top_k, output,
             from plantdoc_predictor import GuardedPredictor
             p = GuardedPredictor(
                 model_name=model_name,
+                dataset=dataset,
                 guard_threshold=guard_threshold,
                 min_confidence=min_confidence,
                 verbose=False,
             )
         else:
             from plantdoc_predictor import Predictor
-            p = Predictor(model_name=model_name, verbose=False)
+            p = Predictor(model_name=model_name, dataset=dataset, verbose=False)
     except Exception as e:
         click.echo(click.style(f"  Error loading model: {e}", fg="red"), err=True)
         sys.exit(1)
 
+    # model_name may have been None (resolved from dataset) — show what loaded.
+    resolved_name = getattr(p, "model_name", model_name)
+
     click.echo()
-    click.echo(f"  Model  : {model_name}" + ("  (guarded)" if guard else ""))
+    click.echo(f"  Model  : {resolved_name}" + ("  (guarded)" if guard else ""))
     click.echo(f"  Images : {len(images)} found")
     _divider()
 
@@ -257,13 +303,14 @@ def _batch(input_path, model_name, top_k, output,
 
 @cli.command("explain")
 @click.argument("image_path")
-@click.option("--model", "-m", default="mobilenetv2_v1", show_default=True,  help="Model name from registry.")
+@click.option("--model", "-m", default=None,                                  help="Model name from registry. Overrides --dataset.")
+@click.option("--dataset", "-d", default=None,                                help="Dataset to use (e.g. rice). Defaults to plantvillage.")
 @click.option("--save-to", "-s", default="gradcam.jpg", show_default=True,   help="Path to write the heatmap overlay.")
 @click.option("--layer", "-l", default=None,                                  help="Target conv layer (default: auto-detect last conv).")
 @click.option("--class-index", default=None, type=int,                        help="Class index to explain (default: predicted class).")
 @click.option("--alpha", default=0.4, show_default=True, type=float,          help="Heatmap blend strength (0-1).")
 @click.option("--json", "as_json", is_flag=True,                              help="Print result as JSON.")
-def explain_cmd(image_path, model, save_to, layer, class_index, alpha, as_json):
+def explain_cmd(image_path, model, dataset, save_to, layer, class_index, alpha, as_json):
     """Generate a Grad-CAM heatmap explaining the prediction for IMAGE."""
     if os.path.isdir(image_path):
         click.echo(click.style("  explain works on a single image, not a folder.", fg="yellow"), err=True)
@@ -271,7 +318,7 @@ def explain_cmd(image_path, model, save_to, layer, class_index, alpha, as_json):
 
     try:
         from plantdoc_predictor import ExplainablePredictor
-        ep = ExplainablePredictor(model_name=model, verbose=False)
+        ep = ExplainablePredictor(model_name=model, dataset=dataset, verbose=False)
         result = ep.explain(
             image_path,
             save_to=save_to,
@@ -280,10 +327,12 @@ def explain_cmd(image_path, model, save_to, layer, class_index, alpha, as_json):
             alpha=alpha,
         )
     except NotImplementedError:
+        target = model or (f"the '{dataset}' default model" if dataset else "this model")
         click.echo(click.style(
-            f"  Grad-CAM is not supported for '{model}' yet — it is a PyTorch (ViT/Swin) model.\n"
+            f"  Grad-CAM is not supported for {target} — it is a PyTorch model.\n"
             f"  Grad-CAM currently works on Keras models only "
             f"(e.g. densenet169_v1, convnext_small_v1, rec_add_attention_v1).\n"
+            f"  Note: all rice models are PyTorch, so Grad-CAM is not available for them yet.\n"
             f"  Run 'plantdoc models' to see which framework each model uses.",
             fg="yellow"), err=True)
         sys.exit(1)

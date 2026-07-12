@@ -72,6 +72,7 @@ class ExplainablePredictor:
         model_name=None,
         model_path=None,
         label_path=None,
+        dataset=None,
         verbose=False,
     ):
         self.verbose = verbose
@@ -79,6 +80,7 @@ class ExplainablePredictor:
             model_name=model_name,
             model_path=model_path,
             label_path=label_path,
+            dataset=dataset,
             verbose=verbose,
         )
 

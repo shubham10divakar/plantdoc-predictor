@@ -1,0 +1,95 @@
+{
+  "datasets": {
+    "rice": {
+      "display_name": "Rice Leaf Disease",
+      "crops": ["Rice"],
+      "classes": [
+        "Bacterial Leaf Blight",
+        "Brown Spot",
+        "Healthy Rice Leaf",
+        "Leaf Blast",
+        "Leaf scald",
+        "Sheath Blight"
+      ],
+      "num_classes": 6,
+      "status": "available",
+      "default_model": "rice_swin_base_v1",
+      "source": "Rice_Leaf_AUG (Kaggle: anshulm257/rice-disease-dataset)",
+      "description": "Rice leaf disease detection — 6 classes. PyTorch (timm) backbones fine-tuned end-to-end with a custom MLP head. Labels are read directly from each checkpoint's class_to_idx."
+    }
+  },
+  "models": [
+    {
+      "name": "rice_swin_base_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_swin_base_patch4_window7_224_rice.pth",
+      "input_size": [224, 224],
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "Swin-Base (patch4, window7, 224) fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_swin_tiny_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_swin_tiny_patch4_window7_224_rice.pth",
+      "input_size": [224, 224],
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "Swin-Tiny (patch4, window7, 224) fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_deit3_base_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_deit3_base_patch16_224_rice.pth",
+      "input_size": [224, 224],
+      "accuracy": 0.9674,
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "DeiT3-Base (patch16, 224) fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_vit_small_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_vit_small_patch16_224_rice.pth",
+      "input_size": [224, 224],
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "ViT-Small (patch16, 224) fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_densenet121_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_densenet121_rice.pth",
+      "input_size": [224, 224],
+      "accuracy": 0.9478,
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "DenseNet-121 fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_resnet101_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_resnet101_rice.pth",
+      "input_size": [224, 224],
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "ResNet-101 fine-tuned on the Rice Leaf 6-class dataset"
+    },
+    {
+      "name": "rice_regnety_160_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/rice_disease_detection_models/best_regnety_160_rice.pth",
+      "input_size": [224, 224],
+      "preprocessing": "rice",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "rice",
+      "description": "RegNetY-160 fine-tuned on the Rice Leaf 6-class dataset"
+    }
+  ]
+}

@@ -1,4 +1,18 @@
 {
+  "datasets": {
+    "plantvillage": {
+      "display_name": "PlantVillage",
+      "crops": [
+        "Apple", "Blueberry", "Cherry", "Corn", "Grape", "Orange", "Peach",
+        "Pepper", "Potato", "Raspberry", "Soybean", "Squash", "Strawberry", "Tomato"
+      ],
+      "num_classes": 38,
+      "status": "available",
+      "default_model": "rec_add_attention_v1",
+      "source": "PlantVillage (38-class)",
+      "description": "Lab-condition leaf images across 14 crops, 38 disease/healthy classes."
+    }
+  },
   "models": [
     {
       "name": "rec_add_attention_v1",
@@ -9,7 +23,7 @@
       "preprocessing": "recursive_additive_attention_cnn",
       "file_type":"keras",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Recursive Additive Attention based CNN model trained from scratch on PlantVillage 38-class dataset"
     },
     {
@@ -21,7 +35,7 @@
       "preprocessing": "vit",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Vit base 16 model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -33,7 +47,7 @@
       "preprocessing": "vit",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Vit base 16 model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -45,7 +59,7 @@
       "preprocessing": "vit",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Vit base 16 model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -57,7 +71,7 @@
       "preprocessing": "vit",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Vit base 16 model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -69,7 +83,7 @@
       "preprocessing": "swin",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Swin-Base fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -81,7 +95,7 @@
       "preprocessing": "swin",
       "file_type":"pth",
       "framework":"pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Swin-Tiny fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -93,7 +107,7 @@
       "preprocessing": "convnext",
       "file_type":"keras",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Convnext base model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -105,7 +119,7 @@
       "preprocessing": "convnext",
       "file_type":"keras",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Convnext small model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -117,7 +131,7 @@
       "preprocessing": "convnext",
       "file_type":"keras",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Convnext tiny model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -128,7 +142,7 @@
       "accuracy": 0.982,
       "preprocessing": "inception",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "InceptionV3 model fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -139,7 +153,7 @@
       "accuracy": 0.978,
       "preprocessing": "resnet50",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "ResNet50 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -150,7 +164,7 @@
       "accuracy": 0.978,
       "preprocessing": "efficientnet",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "EfficientNetB50 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -161,7 +175,7 @@
       "accuracy": 0.968,
       "preprocessing": "mobilenetv2",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Lightweight model for edge/mobile deployment"
     },
     {
@@ -172,7 +186,7 @@
       "accuracy": 0.9868,
       "preprocessing": "densenet121_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Densenet121 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -183,7 +197,7 @@
       "accuracy": 0.9968,
       "preprocessing": "densenet169_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Densenet169 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -194,7 +208,7 @@
       "accuracy": 0.97,
       "preprocessing": "densenet210_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Densenet210 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -205,7 +219,7 @@
       "accuracy": 0.968,
       "preprocessing": "vgg16_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "VGG16 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -216,7 +230,7 @@
       "accuracy": 0.9898,
       "preprocessing": "vgg19_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "VGG19 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -227,7 +241,7 @@
       "accuracy": 0.928,
       "preprocessing": "alexnet_v1",
       "framework":"keras",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "Alexnet fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -239,7 +253,7 @@
       "preprocessing": "regnet",
       "file_type": "pth",
       "framework": "pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "RegNetX-160 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -251,7 +265,7 @@
       "preprocessing": "regnet",
       "file_type": "pth",
       "framework": "pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "RegNetY-160 fine-tuned on PlantVillage 38-class dataset"
     },
     {
@@ -263,7 +277,7 @@
       "preprocessing": "regnet",
       "file_type": "pth",
       "framework": "pytorch",
-      "dataset": "PlantVillage",
+      "dataset": "plantvillage",
       "description": "RegNetY-320 fine-tuned on PlantVillage 38-class dataset"
     }
   ]

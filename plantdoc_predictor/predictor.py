@@ -9,6 +9,7 @@ Version: 1.0.0
 """
 
 import os
+import glob
 import json
 import numpy as np
 import requests
@@ -25,18 +26,81 @@ except ImportError:
     from pytorch_backend import PyTorchBackend
 
 # ---------------------------------------------------------------------
-# Helper: Load Model Registry
+# Default dataset — used when the caller specifies neither a model nor a
+# dataset. Keeps the historical PlantVillage-first behaviour.
 # ---------------------------------------------------------------------
+DEFAULT_DATASET = "plantvillage"
+
+
+# ---------------------------------------------------------------------
+# Helper: Load Model Registry
+#
+# Every `*_registry.json` file under models/ is a self-contained dataset
+# bundle ({"datasets": {...}, "models": [...]}). They are auto-discovered
+# and merged, so adding a new dataset is a pure data change — drop in a
+# new <dataset>_registry.json, no code edits required.
+# ---------------------------------------------------------------------
+def _load_all_registries():
+    """Discover and merge every *_registry.json under models/.
+
+    Returns
+    -------
+    (models, datasets) : (list, dict)
+    """
+    models_dir = os.path.join(os.path.dirname(__file__), "models")
+    paths = sorted(glob.glob(os.path.join(models_dir, "*_registry.json")))
+    if not paths:
+        raise FileNotFoundError("No *_registry.json files found in models/ directory.")
+
+    models = []
+    datasets = {}
+    seen_models = set()
+
+    for path in paths:
+        with open(path, "r") as f:
+            data = json.load(f)
+
+        for name, info in data.get("datasets", {}).items():
+            if name in datasets:
+                print(f"⚠ Duplicate dataset key '{name}' in {os.path.basename(path)} — keeping first definition.")
+                continue
+            datasets[name] = info
+
+        for m in data.get("models", []):
+            if m["name"] in seen_models:
+                print(f"⚠ Duplicate model name '{m['name']}' in {os.path.basename(path)} — skipping.")
+                continue
+            seen_models.add(m["name"])
+            models.append(m)
+
+    return models, datasets
+
+
 def load_model_registry():
-    """Loads the model registry JSON file (with paths, label files, etc.)."""
-    registry_path = os.path.join(os.path.dirname(__file__), "models", "model_registry.json")
-    if not os.path.exists(registry_path):
-        raise FileNotFoundError("Model registry file not found in models/ directory.")
-    
-    with open(registry_path, "r") as f:
-        registry = json.load(f)
-    
-    return registry.get("models", [])
+    """Return the merged list of all models across every registry file."""
+    models, _ = _load_all_registries()
+    return models
+
+
+def load_datasets():
+    """Return the merged {dataset_key: dataset_info} mapping."""
+    _, datasets = _load_all_registries()
+    return datasets
+
+
+def _resolve_default_model(dataset_key):
+    """Return the configured default model name for a dataset key."""
+    datasets = load_datasets()
+    info = datasets.get(dataset_key)
+    if info is None:
+        available = ", ".join(sorted(datasets)) or "none"
+        raise ValueError(
+            f"Unknown dataset '{dataset_key}'. Available datasets: {available}."
+        )
+    default_model = info.get("default_model")
+    if not default_model:
+        raise ValueError(f"Dataset '{dataset_key}' has no default_model configured.")
+    return default_model
 
 # ---------------------------------------------------------------------
 # Model Cache Directory
@@ -95,21 +159,36 @@ class Predictor:
     {'model': 'inceptionv3', 'label': 'Tomato___Late_blight', 'confidence': 0.984}
     """
 
-    def __init__(self, model_name=None, model_path=None, label_path=None, verbose=False):
+    def __init__(self, model_name=None, model_path=None, label_path=None,
+                 dataset=None, verbose=False):
         """
         Initialize the Predictor.
 
         Parameters
         ----------
         model_name : str, optional
-            Name of a built-in model (must exist in model_registry.json).
+            Name of a built-in model (must exist in a registry file).
+            When given, it always takes precedence over `dataset`.
         model_path : str, optional
             Path to a custom-trained model (.h5 file).
         label_path : str, optional
             Path to custom labels JSON (overrides default labels).
+        dataset : str, optional
+            Dataset key (e.g. "plantvillage", "rice"). When no model_name is
+            given, the dataset's configured default model is loaded. If
+            neither model_name nor dataset is given, the default dataset
+            ('plantvillage') is used.
         """
         self.registry = load_model_registry()
         self.verbose = verbose
+
+        # Resolve model_name from the dataset when the caller didn't name one.
+        # Explicit model_name always wins; dataset only selects a default.
+        if not model_path and not model_name:
+            self.dataset = dataset or DEFAULT_DATASET
+            model_name = _resolve_default_model(self.dataset)
+        else:
+            self.dataset = dataset
 
         # Case 1 — custom model provided
         if model_path:
@@ -132,22 +211,34 @@ class Predictor:
                 raise ValueError(f"Model '{model_name}' not found in registry.")
             
             model_url = model_info["remote_model"]
-            labels_url = model_info["remote_labels"]
+            labels_url = model_info.get("remote_labels")
 
             file_type = model_info.get("file_type", "h5")
 
             model_filename = f"{model_name}.{file_type}"
-            labels_filename = f"{model_name}_labels.json"
-
             model_path = download_if_needed(model_url, model_filename, self.verbose)
-            label_path = download_if_needed(labels_url, labels_filename, self.verbose)
+
+            # Labels are optional: some checkpoints (e.g. rice models) embed
+            # their own class_to_idx, so no separate labels file is downloaded.
+            if labels_url:
+                labels_filename = f"{model_name}_labels.json"
+                label_path = download_if_needed(labels_url, labels_filename, self.verbose)
+            else:
+                label_path = None
             
             # -----------------------------
             # Framework Split
             # -----------------------------
             framework = model_info.get("framework", "keras").lower()
             self.framework = framework
-        
+
+            # Common attributes set for every framework so callers (and the
+            # Guarded/Batch wrappers) can always read predictor.model_name.
+            self.model_name = model_name
+            self.input_size = tuple(model_info.get("input_size", [224, 224]))
+            self.accuracy = model_info.get("accuracy", None)
+            self.description = model_info.get("description", "")
+
             if framework == "keras":
                 print('keras framework detected')
                 # ---------------------------------------------------------
@@ -174,24 +265,24 @@ class Predictor:
                 self.description = model_info.get("description", "")
                 self.preprocessing_type = model_info.get("preprocessing", "rescale")
 
-                #with open(label_path, "r") as f:
-                    #self.labels = json.load(f).get("labels", [])
-                with open(label_path, "r") as f:
-                    data = json.load(f)
-                
-                # Case 1: {"labels": [...]}
-                if isinstance(data, dict) and "labels" in data:
-                    self.labels = data["labels"]
+                self.labels = []
+                if label_path:
+                    with open(label_path, "r") as f:
+                        data = json.load(f)
 
-                # Case 2: {"class_name": index}
-                elif isinstance(data, dict):
-                    # 🔥 Reverse mapping
-                    idx_to_class = {v: k for k, v in data.items()}
-                    # Convert to list (index aligned)
-                    self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+                    # Case 1: {"labels": [...]}
+                    if isinstance(data, dict) and "labels" in data:
+                        self.labels = data["labels"]
 
-                else:
-                    raise ValueError("Unsupported label format in JSON.")
+                    # Case 2: {"class_name": index}
+                    elif isinstance(data, dict):
+                        # 🔥 Reverse mapping
+                        idx_to_class = {v: k for k, v in data.items()}
+                        # Convert to list (index aligned)
+                        self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+
+                    else:
+                        raise ValueError("Unsupported label format in JSON.")
         
             elif framework == "pytorch":
                 print('pytorch framework detected')
@@ -436,12 +527,46 @@ class Predictor:
 # ---------------------------------------------------------------------
 # Utility: List Available Models
 # ---------------------------------------------------------------------
-def list_available_models():
-    """Lists all available models from the registry."""
+def list_available_models(dataset=None):
+    """Lists available models, optionally filtered to a single dataset.
+
+    Parameters
+    ----------
+    dataset : str, optional
+        Dataset key (e.g. "rice"). When given, only models for that dataset
+        are listed. Matching is case-insensitive.
+    """
     models = load_model_registry()
-    print("\nAvailable Models:\n-----------------")
+    if dataset:
+        models = [m for m in models if m.get("dataset", "").lower() == dataset.lower()]
+
+    header = "Available Models" + (f" — dataset '{dataset}'" if dataset else "")
+    print(f"\n{header}:\n" + "-" * len(header))
     for m in models:
         acc = f"{m.get('accuracy', 0) * 100:.2f}%" if "accuracy" in m else "N/A"
-        print(f"- {m['name']:15} | Input: {m['input_size']} | Acc: {acc} | {m.get('description', '')}")
+        print(f"- {m['name']:22} | {m.get('dataset', '?'):12} | Input: {m['input_size']} | Acc: {acc} | {m.get('description', '')}")
     print()
     return [m["name"] for m in models]
+
+
+def list_datasets():
+    """List every supported dataset and its default model.
+
+    Returns
+    -------
+    list of str
+        The dataset keys.
+    """
+    datasets = load_datasets()
+    models = load_model_registry()
+
+    print("\nSupported Datasets:\n-------------------")
+    for key, info in datasets.items():
+        n_models = sum(1 for m in models if m.get("dataset") == key)
+        print(
+            f"- {key:14} | {info.get('display_name', key):22} | "
+            f"{info.get('num_classes', '?')} classes | "
+            f"{n_models} models | default: {info.get('default_model', '?')}"
+        )
+    print()
+    return list(datasets.keys())

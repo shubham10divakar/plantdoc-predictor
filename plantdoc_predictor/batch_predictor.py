@@ -60,12 +60,14 @@ class BatchPredictor:
     >>> bp.export_csv(results, "batch_results.csv")
     """
 
-    def __init__(self, model_name=None, model_path=None, label_path=None, verbose=False):
+    def __init__(self, model_name=None, model_path=None, label_path=None,
+                 dataset=None, verbose=False):
         self.verbose = verbose
         self.predictor = Predictor(
             model_name=model_name,
             model_path=model_path,
             label_path=label_path,
+            dataset=dataset,
             verbose=False   # suppress per-call verbosity; we handle it here
         )
         self.model_name = self.predictor.model_name
