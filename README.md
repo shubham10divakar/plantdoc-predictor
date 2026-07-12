@@ -7,16 +7,17 @@
 
 ---
 
-A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models.
+A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models — now with **multi-dataset support** (PlantVillage + Rice, and more on the way), selectable through a single `dataset` argument.
 
 ---
 
 ## 🚀 Features
 
-- ✅ **Pretrained models included** — Ready-to-use architectures like **InceptionV3**, **ResNet50**, and **MobileNetV2**, trained on the 38-class PlantVillage dataset.  
-- 🧠 **Unified API** — One interface for both built-in and custom `.h5` models from keras and pytorch.  
+- ✅ **Pretrained models included** — Ready-to-use architectures like **InceptionV3**, **ResNet50**, **MobileNetV2**, ViT, Swin, DeiT3 and more.
+- 🌍 **Multi-dataset support** *(1.1.0+)* — Detect diseases across **multiple datasets** (PlantVillage 38-class + Rice 6-class, more coming) via a single `dataset` argument. Pick a dataset and the best model is chosen for you.
+- 🧠 **Unified API** — One interface for both built-in and custom `.h5` / `.pth` models from Keras **and** PyTorch.  
 - 🧩 **Custom model support** — Load your own model and label mapping JSON.  
-- 🌱 **Extensible** — Easily add new crops, datasets, or models via `model_registry.json`.  
+- 🌱 **Extensible** — Add a whole new dataset by dropping in one `<dataset>_registry.json` — no code changes.  
 - 🧰 **Visualization support** — Displays prediction confidence and leaf images.  
 - ⚙️ **Cross-platform** — Works seamlessly on Windows, macOS, and Linux.
 
@@ -31,6 +32,7 @@ A **Python library for predicting plant diseases** from leaf images using pre-tr
 - 💻 **Command-Line Interface** — `plantdoc models` / `plantdoc predict` *(1.0.2+)*.
 - 🛡️ **Guarded Prediction** — `GuardedPredictor` rejects non-leaf images with a CLIP-based guard *(1.0.3+)*.
 - 🔥 **Grad-CAM Explainability** — `ExplainablePredictor` overlays a heatmap showing which leaf regions drove the prediction *(1.0.3+)*.
+- 🌍 **Multi-Dataset Support** — Select a dataset with `Predictor(dataset="rice")`; each dataset lives in its own auto-merged registry file. Ships **7 PyTorch rice models** *(1.1.0+)*.
 
 ---
 
@@ -147,31 +149,102 @@ PlantDoc-Predictor now ships models across **multiple datasets**, selectable thr
 | **Wheat Disease** | 3+ | varies | Wheat | 🔜 Rust, septoria, yellow rust |
 | **Corn / Maize Disease** | 4 | ~3K | Maize | 🔜 Blight, common rust, gray leaf spot |
 
-#### Using datasets
+Discover everything available at runtime:
 
 ```python
-from plantdoc_predictor import Predictor, list_datasets
-
-list_datasets()                                  # show all supported datasets
-
-# Rice — auto-picks the dataset's default model (Swin-Base)
-rice = Predictor(dataset="rice")
-print(rice.predict("rice_leaf.jpg"))             # -> {'label': 'Leaf Blast', 'confidence': 0.97, ...}
-
-# Pick a specific rice model
-p = Predictor(model_name="rice_deit3_base_v1")
-
-# Nothing specified -> PlantVillage default (unchanged behaviour)
-Predictor().predict("leaf.jpg")
+from plantdoc_predictor import list_datasets
+list_datasets()                        # datasets + their default models
+```
+```bash
+plantdoc datasets                      # same, from the CLI
 ```
 
+> 📌 Each dataset lives in its own `<dataset>_registry.json` under `plantdoc_predictor/models/`, auto-discovered and merged at load time. Adding a new dataset is a pure data change — no code edits.
+
+---
+
+#### 🌱 PlantVillage  *(default dataset)*
+
+The original **38-class** lab-condition dataset across 14 crops, with **23 models** spanning CNN and transformer families (InceptionV3, ResNet50, EfficientNet, MobileNetV2, DenseNet121/169/210, VGG16/19, AlexNet, ConvNeXt, ViT, Swin, RegNet, and the custom **Recursive Additive Attention** model). Default model: **`rec_add_attention_v1`**.
+
+```python
+from plantdoc_predictor import Predictor
+
+# Nothing specified -> PlantVillage default (fully backward-compatible)
+Predictor().predict("leaf.jpg")
+
+# Equivalent, explicit
+Predictor(dataset="plantvillage").predict("leaf.jpg")
+
+# Or pick any PlantVillage model by name
+Predictor(model_name="convnext_small_v1").predict("leaf.jpg")
+```
 ```bash
-plantdoc datasets                      # list datasets + default models
-plantdoc models --dataset rice         # list only rice models
+plantdoc models --dataset plantvillage      # list the 23 PlantVillage models
+plantdoc predict leaf.jpg                    # uses the PlantVillage default
+```
+
+---
+
+#### 🌾 Rice Disease Detection  *(1.1.0+)*
+
+A **6-class** rice-leaf dataset (`Bacterial Leaf Blight`, `Brown Spot`, `Healthy Rice Leaf`, `Leaf Blast`, `Leaf scald`, `Sheath Blight`) with **7 PyTorch (timm) models**. Default model: **`rice_swin_base_v1`**. Labels are read directly from each checkpoint's embedded `class_to_idx`, and weights are downloaded from HuggingFace on first use (cached under `~/.plantdoc/`).
+
+| Registry name | Architecture | Val Acc |
+|---|---|---|
+| `rice_swin_base_v1` *(default)* | Swin-Base (patch4, window7, 224) | — |
+| `rice_swin_tiny_v1` | Swin-Tiny (patch4, window7, 224) | — |
+| `rice_deit3_base_v1` | DeiT3-Base (patch16, 224) | 96.74% |
+| `rice_vit_small_v1` | ViT-Small (patch16, 224) | — |
+| `rice_densenet121_v1` | DenseNet-121 | 94.78% |
+| `rice_resnet101_v1` | ResNet-101 | — |
+| `rice_regnety_160_v1` | RegNetY-160 | — |
+
+```python
+from plantdoc_predictor import Predictor
+
+# Auto-picks the rice default model (Swin-Base)
+Predictor(dataset="rice").predict("rice_leaf.jpg")
+
+# Pick a specific rice model
+Predictor(model_name="rice_deit3_base_v1").predict("rice_leaf.jpg")
+```
+```bash
+plantdoc models --dataset rice
 plantdoc predict rice_leaf.jpg --dataset rice
 ```
 
-> 📌 Each dataset lives in its own `<dataset>_registry.json` under `plantdoc_predictor/models/`, auto-discovered and merged at load time. Adding a new dataset is a pure data change — no code edits. Rice labels are read directly from each checkpoint's embedded `class_to_idx`.
+**Compare all 7 rice models on one image:**
+
+```python
+from plantdoc_predictor import Predictor, list_available_models
+
+img = "rice_leaf.jpg"
+
+for name in list_available_models(dataset="rice"):
+    r = Predictor(model_name=name).predict(img)
+    print(f"{name:22} -> {r['label']:22} {r['confidence']*100:5.1f}%")
+```
+
+Example output on a **Brown Spot** leaf — all models agree:
+
+```text
+rice_swin_base_v1      -> Brown Spot              99.8%
+rice_swin_tiny_v1      -> Brown Spot             100.0%
+rice_deit3_base_v1     -> Brown Spot             100.0%
+rice_vit_small_v1      -> Brown Spot             100.0%
+rice_densenet121_v1    -> Brown Spot             100.0%
+rice_resnet101_v1      -> Brown Spot             100.0%
+rice_regnety_160_v1    -> Brown Spot             100.0%
+```
+
+> 💡 `list_available_models(dataset="rice")` also prints a table as a side effect. To stay quiet, pull names from the registry instead:
+> ```python
+> from plantdoc_predictor.predictor import load_model_registry
+> rice_models = [m["name"] for m in load_model_registry() if m.get("dataset") == "rice"]
+> ```
+>
+> ⚠️ Grad-CAM (`plantdoc explain`) is **not** available for rice models yet — they are all PyTorch, and Grad-CAM is currently Keras-only.
 
 ---
 

@@ -10,7 +10,7 @@ setup(
     version="1.1.0",
     author="Subham Divakar",
     author_email="shubham.divakar@gmail.com",
-    description="A Python library for predicting plant diseases from leaf images using trained deep learning models.",
+    description="A Python library for predicting plant diseases from leaf images across multiple datasets (PlantVillage, Rice, and more) using pre-trained or custom deep learning models.",
     long_description=long_description,
     long_description_content_type="text/markdown",  # ⬅️ ensures PyPI renders README properly
     url="https://github.com/shubham10divakar/plantdoc-predictor",  # ⬅️ optional but good practice
