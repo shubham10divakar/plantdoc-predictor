@@ -155,29 +155,46 @@ Automatic preprocessing selection per model:
 
 ---
 
-## What Can Be Built
+## Build Status at a Glance
 
 > Priority order based on widest real-world impact.
 
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| A | Confidence threshold / "unknown" detection | ✅ Built | `GuardedPredictor` (`min_confidence` + CLIP leaf guard) |
+| B | Label parsing (`crop`/`disease`/`is_healthy`) | ✅ Built | `utils/label_parser.py` |
+| C | Top-K predictions | ✅ Built | v1.0.2 |
+| D | Grad-CAM heatmaps | ✅ Built | `ExplainablePredictor` (Keras only) + `plantdoc explain` |
+| H | CLI tool | ✅ Built | `plantdoc models/predict/explain`, `--guard` |
+| E | PyTorch feature extraction + Grad-CAM (ViT/Swin) | ⏳ Pending | still `NotImplementedError`; PyTorch Grad-CAM deferred |
+| F | Async batch processing | ⏳ Pending | `ThreadPoolExecutor` over `BatchPredictor.run()` |
+| G | Model ensembling | ⏳ Pending | average softmax of CNN + ViT |
+| I | Benchmark runner | ⏳ Pending | evaluate all models on a labeled folder |
+| J | Confusion matrix + per-class F1 | ⏳ Pending | |
+| K | FastAPI / Flask REST endpoint | ⏳ Pending | `plantdoc serve` |
+| L | Streamlit demo app | ⏳ Pending | upload → predict + Grad-CAM |
+| M | Mobile inference (TFLite / ONNX) | ⏳ Pending | MobileNetV2 export |
+| N | Custom fine-tuning script | ⏳ Pending | `Trainer` |
+| O | SMOTE / embedding augmentation | ⏳ Pending | uses `extract_features()` |
+| P | Async progress callbacks | ⏳ Pending | hooks for batch jobs |
+
+**Suggested next:** E (unblocks ViT/Swin users) or I+J (benchmark + confusion matrix — directly useful for paper tables).
+
 ---
 
-### Priority 1 — Ship Together (small, same release)
+### Priority 1 — ✅ Shipped (v1.0.3)
 
-**A. Confidence Threshold / "Unknown" Detection** ← *most critical for production*
-Right now any non-leaf image (a dog, a road) still returns a disease label with high confidence. Add `min_confidence` to `predict()` — if no class exceeds it, return `"unknown"`. Every real app needs this before going to users.
+**A. ~~Confidence Threshold / "Unknown" Detection~~ ✓ Built** — shipped as `GuardedPredictor`: a CLIP leaf-guard rejects non-leaf images, and an optional `min_confidence` floor returns `"unknown"` for low-confidence disease predictions.
 ```python
-p.predict("dog.jpg", min_confidence=0.6)
-# → {"label": "unknown", "confidence": 0.31}
+from plantdoc_predictor import GuardedPredictor
+gp = GuardedPredictor(model_name="densenet169_v1", min_confidence=0.6)
+gp.predict("dog.jpg")
+# → {"label": "unknown", "is_leaf": False, "guard_score": 0.13, ...}
 ```
 
-**B. Label Parsing (`crop` + `disease` fields)** ← *low effort, high value*
-Labels are `Apple___Apple_scab`. Every downstream app splits this manually today. Auto-parse it into the result dict — zero new dependencies.
+**B. ~~Label Parsing (`crop` + `disease` fields)~~ ✓ Built** — `utils/label_parser.py` auto-parses every result.
 ```python
-# current
-{"label": "Apple___Apple_scab", "confidence": 0.98}
-
-# after
-{"label": "Apple___Apple_scab", "crop": "Apple", "disease": "Apple scab", "is_healthy": False, "confidence": 0.98}
+# {"label": "Apple___Apple_scab", "crop": "Apple", "disease": "Apple scab", "is_healthy": False, "confidence": 0.98}
 ```
 
 ---
