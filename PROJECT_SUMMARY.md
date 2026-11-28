@@ -5,8 +5,8 @@
 **plantdoc-predictor** is a Python library for plant disease detection from leaf images. It wraps 20+ pre-trained deep learning models (Keras/TensorFlow and PyTorch) behind a unified, research-friendly API — so you can drop in a model, run inference, extract features, or benchmark architectures without rebuilding the scaffolding each time.
 
 - **PyPI:** `pip install plantdoc-predictor`
-- **Version:** 1.0.3
-- **Dataset:** PlantVillage (38 disease classes across 14 crops)
+- **Version:** 1.2.0
+- **Datasets:** PlantVillage (38 classes, 14 crops), PlantDoc (28 classes of in-the-field photos, 13 crops, 1.2.0+), Rice (6 classes, 1.1.0+)
 - **Models hosted on:** Hugging Face (auto-downloaded and cached in `~/.plantdoc/`)
 
 ---
@@ -126,6 +126,20 @@ Automatic preprocessing selection per model:
 ---
 
 ## Changelog
+
+### v1.2.0 — PlantDoc dataset
+- **New dataset `plantdoc`** (`models/plantdoc_registry.json`): 28 classes of in-the-field leaf photos across 13 crops. `Predictor(dataset="plantdoc")` loads the default model.
+- **2 PyTorch models**, each a frozen ImageNet timm backbone with a trained MLP head:
+  - `plantdoc_efficientformerv2_s2_v1` *(default)*: EfficientFormerV2-S2, 12M params, test acc 57.5 %, macro-F1 57.1
+  - `plantdoc_mobilenetv4_conv_m_v1`: MobileNetV4-Conv-Medium, 8M params, test acc 48.8 %, macro-F1 46.9
+  - Scores are on PlantDoc's official test set (252 images) and were reproduced by the installed wheel.
+- **`PyTorchBackend`** reads a new checkpoint format: `backbone.*` + `head.*` with `model_spec`, `hidden`, `classes` and its own eval preprocessing (resize, center crop, mean/std). Selected with `"preprocessing": "bundle"`. No labels file is needed.
+- **Label parsing:** PlantDoc names (`Tomato_leaf`, `Corn_rust_leaf`, …) map to `crop` / `disease` / `is_healthy` through a lookup table. PlantVillage parsing is unchanged.
+- `timm>=1.0.9` (was `>=0.9.0`), needed for MobileNetV4.
+- `smoke_test_plantdoc.py`: 20 checks. Set `PLANTDOC_TEST_DIR` to also check accuracy on the official test set.
+
+### v1.1.x — Rice dataset
+- Multi-dataset support (`Predictor(dataset=...)`, `plantdoc datasets`, auto-merged `*_registry.json` files) and 7 PyTorch rice models (v1.1.0). v1.1.1 was a version bump plus doc updates.
 
 ### v1.0.3
 - **ExplainablePredictor** — new class wrapping `Predictor` that produces **Grad-CAM heatmaps** showing which leaf regions drove a prediction:

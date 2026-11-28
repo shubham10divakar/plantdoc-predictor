@@ -47,6 +47,39 @@ class _ModelWithMLPHead(nn.Module):
         return self.mlp_head(self.backbone(x))
 
 
+# =========================================================================
+# Frozen-backbone + MLP-head checkpoint format (PlantDoc models, 1.2.0+)
+#
+# Exported as model_full.pth by the PlantFT training repo. A headless timm
+# backbone (num_classes=0, frozen during training) plus this head:
+#   LayerNorm(d) -> Linear(d, h) -> GELU -> Dropout -> Linear(h, h/2) -> GELU
+#   -> Dropout -> Linear(h/2, C)
+# State-dict keys are "backbone.*" and "head.*". The bundle carries
+# model_spec (timm name), hidden, num_classes, classes, and its own eval
+# preprocessing (resize, img_size, mean, std), so no labels file is needed.
+# =========================================================================
+def _is_frozen_mlp_bundle(bundle):
+    return (isinstance(bundle, dict) and "state_dict" in bundle
+            and "model_spec" in bundle and "hidden" in bundle)
+
+
+class _FrozenBackboneMLP(nn.Module):
+    """Headless timm backbone + LayerNorm/GELU MLP head (PlantDoc checkpoint format)."""
+
+    def __init__(self, timm_name, feat_dim, num_classes, hidden=1024, dropout=0.3):
+        super().__init__()
+        self.backbone = timm.create_model(timm_name, pretrained=False, num_classes=0)
+        self.head = nn.Sequential(
+            nn.LayerNorm(feat_dim),
+            nn.Linear(feat_dim, hidden), nn.GELU(), nn.Dropout(dropout),
+            nn.Linear(hidden, hidden // 2), nn.GELU(), nn.Dropout(dropout),
+            nn.Linear(hidden // 2, num_classes),
+        )
+
+    def forward(self, x):
+        return self.head(self.backbone(x).flatten(1).float())
+
+
 class PyTorchBackend:
     def __init__(
     self,
@@ -72,7 +105,21 @@ class PyTorchBackend:
         # models don't get misrouted into _load_swin_model.
         # =========================================
         self._bundle_class_to_idx = None
-        if (isinstance(bundle, dict)
+        self._bundle_preproc = None
+        if _is_frozen_mlp_bundle(bundle):
+            # =========================================
+            # CASE F: frozen backbone + MLP head (PlantDoc models)
+            # =========================================
+            self.model = self._load_frozen_mlp_model(bundle)
+            classes = bundle.get("classes")
+            self._bundle_class_to_idx = bundle.get("class_to_idx") or (
+                {c: i for i, c in enumerate(classes)} if classes else None)
+            self._bundle_preproc = dict(
+                resize=bundle["resize"], img_size=bundle["img_size"],
+                mean=list(bundle["mean"]), std=list(bundle["std"]))
+            self.input_size = (bundle["img_size"], bundle["img_size"])
+
+        elif (isinstance(bundle, dict)
                 and "in_features" in bundle
                 and "state_dict" in bundle):
             self.model = self._load_mlp_head_model(bundle)
@@ -155,6 +202,19 @@ class PyTorchBackend:
         elif self._bundle_class_to_idx:
             idx_to_class = {v: k for k, v in self._bundle_class_to_idx.items()}
             self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+
+    def _load_frozen_mlp_model(self, bundle):
+        """Rebuild a PlantFT frozen-backbone + MLP-head export, then load weights."""
+        sd = bundle["state_dict"]
+        spec = bundle["model_spec"]
+        if not spec.get("timm"):
+            raise ValueError(f"Only timm backbones are supported, got model_spec={spec}")
+        model = _FrozenBackboneMLP(
+            spec["timm"], feat_dim=sd["head.0.weight"].shape[0],
+            num_classes=bundle["num_classes"], hidden=bundle["hidden"],
+            dropout=bundle.get("dropout", 0.3))
+        model.load_state_dict(sd)
+        return model
 
     def _load_mlp_head_model(self, bundle):
         """Rebuild a headless timm backbone + custom MLP head, then load weights."""
@@ -294,9 +354,25 @@ class PyTorchBackend:
             img = Image.open(img_input).convert("RGB")
     
         # -----------------------------------
+        # "bundle" (PlantDoc frozen-MLP models) — the checkpoint's own eval
+        # transform: resize short edge, center-crop, normalise with its mean/std
+        # -----------------------------------
+        if self.preprocessing_type == "bundle":
+            if not self._bundle_preproc:
+                raise ValueError("preprocessing 'bundle' needs a checkpoint that stores "
+                                 "resize / img_size / mean / std")
+            p = self._bundle_preproc
+            transform = transforms.Compose([
+                transforms.Resize(p["resize"]),
+                transforms.CenterCrop(p["img_size"]),
+                transforms.ToTensor(),
+                transforms.Normalize(mean=p["mean"], std=p["std"])
+            ])
+
+        # -----------------------------------
         # ViT / Swin — just resize to model input
         # -----------------------------------
-        if self.preprocessing_type in ("vit", "swin"):
+        elif self.preprocessing_type in ("vit", "swin"):
             transform = transforms.Compose([
                 transforms.Resize(self.input_size),
                 transforms.ToTensor(),

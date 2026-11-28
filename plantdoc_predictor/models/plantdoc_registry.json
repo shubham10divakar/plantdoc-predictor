@@ -1,0 +1,51 @@
+{
+  "datasets": {
+    "plantdoc": {
+      "display_name": "PlantDoc",
+      "crops": [
+        "Apple", "Bell pepper", "Blueberry", "Cherry", "Corn", "Grape", "Peach",
+        "Potato", "Raspberry", "Soybean", "Squash", "Strawberry", "Tomato"
+      ],
+      "classes": [
+        "Apple_Scab_Leaf", "Apple_leaf", "Apple_rust_leaf", "Bell_pepper_leaf", "Bell_pepper_leaf_spot",
+        "Blueberry_leaf", "Cherry_leaf", "Corn_Gray_leaf_spot", "Corn_leaf_blight", "Corn_rust_leaf",
+        "Peach_leaf", "Potato_leaf_early_blight", "Potato_leaf_late_blight", "Raspberry_leaf", "Soyabean_leaf",
+        "Squash_Powdery_mildew_leaf", "Strawberry_leaf", "Tomato_Early_blight_leaf", "Tomato_Septoria_leaf_spot",
+        "Tomato_leaf", "Tomato_leaf_bacterial_spot", "Tomato_leaf_late_blight", "Tomato_leaf_mosaic_virus",
+        "Tomato_leaf_yellow_virus", "Tomato_mold_leaf", "Tomato_two_spotted_spider_mites_leaf", "grape_leaf",
+        "grape_leaf_black_rot"
+      ],
+      "num_classes": 28,
+      "status": "available",
+      "default_model": "plantdoc_efficientformerv2_s2_v1",
+      "source": "PlantDoc (Singh et al., 2020), official train/test split",
+      "description": "In-the-field leaf photos (cluttered backgrounds, several leaves per image) across 13 crops, 28 classes. Much harder than PlantVillage: expect roughly 50-60 % top-1 accuracy. Frozen ImageNet backbones with a trained MLP head; labels and preprocessing are read from each checkpoint."
+    }
+  },
+  "models": [
+    {
+      "name": "plantdoc_efficientformerv2_s2_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/plantdoc_models/plantdoc_efficientformerv2_s2_v1.pth",
+      "input_size": [224, 224],
+      "accuracy": 0.5754,
+      "macro_f1": 0.5711,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantdoc",
+      "description": "EfficientFormerV2-S2 (12M params, frozen ImageNet backbone) + MLP head on PlantDoc 28-class; test acc 57.5 %, macro-F1 57.1 (fp32 inference)"
+    },
+    {
+      "name": "plantdoc_mobilenetv4_conv_m_v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/plantdoc_models/plantdoc_mobilenetv4_conv_m_v1.pth",
+      "input_size": [224, 224],
+      "accuracy": 0.4881,
+      "macro_f1": 0.4694,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantdoc",
+      "description": "MobileNetV4-Conv-Medium (8M params, frozen ImageNet backbone) + MLP head on PlantDoc 28-class; lightweight option, test acc 48.8 %, macro-F1 46.9"
+    }
+  ]
+}

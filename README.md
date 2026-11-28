@@ -7,14 +7,14 @@
 
 ---
 
-A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models — now with **multi-dataset support** (PlantVillage + Rice, and more on the way), selectable through a single `dataset` argument.
+A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models — now with **multi-dataset support** (PlantVillage + PlantDoc + Rice, and more on the way), selectable through a single `dataset` argument.
 
 ---
 
 ## 🚀 Features
 
 - ✅ **Pretrained models included** — Ready-to-use architectures like **InceptionV3**, **ResNet50**, **MobileNetV2**, ViT, Swin, DeiT3 and more.
-- 🌍 **Multi-dataset support** *(1.1.0+)* — Detect diseases across **multiple datasets** (PlantVillage 38-class + Rice 6-class, more coming) via a single `dataset` argument. Pick a dataset and the best model is chosen for you.
+- 🌍 **Multi-dataset support** *(1.1.0+)* — Detect diseases across **multiple datasets** (PlantVillage 38-class + PlantDoc 28-class + Rice 6-class, more coming) via a single `dataset` argument. Pick a dataset and the best model is chosen for you.
 - 🧠 **Unified API** — One interface for both built-in and custom `.h5` / `.pth` models from Keras **and** PyTorch.  
 - 🧩 **Custom model support** — Load your own model and label mapping JSON.  
 - 🌱 **Extensible** — Add a whole new dataset by dropping in one `<dataset>_registry.json` — no code changes.  
@@ -33,6 +33,7 @@ A **Python library for predicting plant diseases** from leaf images using pre-tr
 - 🛡️ **Guarded Prediction** — `GuardedPredictor` rejects non-leaf images with a CLIP-based guard *(1.0.3+)*.
 - 🔥 **Grad-CAM Explainability** — `ExplainablePredictor` overlays a heatmap showing which leaf regions drove the prediction *(1.0.3+)*.
 - 🌍 **Multi-Dataset Support** — Select a dataset with `Predictor(dataset="rice")`; each dataset lives in its own auto-merged registry file. Ships **7 PyTorch rice models** *(1.1.0+)*.
+- 🌿 **PlantDoc (in-the-field images)** — `Predictor(dataset="plantdoc")` for real-world 28-class leaf photos, with 2 lightweight PyTorch models (EfficientFormerV2-S2, MobileNetV4) *(1.2.0+)*.
 
 ---
 
@@ -126,6 +127,17 @@ The original model zoo, fine-tuned on the **PlantVillage 38-class** dataset (0.2
 
 > See the **Multi-Dataset Support** section above for a runnable example that compares all 7 models on one image. Accuracies shown are the measured validation figures; `—` means not benchmarked yet.
 
+### 🌿 PlantDoc — 28-class in-the-field dataset  *(1.2.0+)*
+
+**2 PyTorch (timm)** models for **PlantDoc**: real-world photos with cluttered backgrounds, several leaves per image and varied lighting, across 13 crops. Select with `Predictor(dataset="plantdoc")`. Default model: **`plantdoc_efficientformerv2_s2_v1`**. Each is a **frozen ImageNet backbone with a trained MLP head**; labels and preprocessing are read from the checkpoint.
+
+| Model Name | `model_name` | Params | Input Size | Test Acc | Macro-F1 | Framework |
+|-------------|--------------|--------|------------|----------|----------|-----------|
+| **EfficientFormerV2-S2** *(default)* | `plantdoc_efficientformerv2_s2_v1` | 12M | 224×224 | **57.5%** | 57.1 | PyTorch |
+| **MobileNetV4-Conv-Medium** | `plantdoc_mobilenetv4_conv_m_v1` | 8M | 224×224 | 48.8% | 46.9 | PyTorch |
+
+> ⚠️ PlantDoc is **much harder** than PlantVillage, so expect roughly 50–60% top-1 accuracy, not 99%. Scores are on PlantDoc's official test set (252 images). Use `top_k=3` for a short list of likely diseases.
+
 ---
 
 ## 🧪 Research Models (Published Work)
@@ -163,7 +175,7 @@ PlantDoc-Predictor now ships models across **multiple datasets**, selectable thr
 |---------|---------|--------|-------|-------|
 | **PlantVillage** | 38 | ~54K | 14 crops | ✅ Available — lab-condition images (23 models) |
 | **Rice Leaf Disease** | 6 | ~3.8K | Rice | ✅ Available — 7 PyTorch models (bacterial leaf blight, brown spot, healthy, leaf blast, leaf scald, sheath blight) |
-| **PlantDoc** | 27 | ~2.6K | 13 crops | 🔜 Real-world field images, more challenging |
+| **PlantDoc** | 28 | ~2.6K | 13 crops | ✅ Available *(1.2.0+)* — real-world field images, much harder (2 PyTorch models) |
 | **Cassava Leaf Disease** | 5 | ~21K | Cassava | 🔜 Kaggle competition dataset, field images |
 | **Citrus Disease** | 5 | ~759 | Citrus | 🔜 Blackspot, canker, greening, healthy |
 | **Wheat Disease** | 3+ | varies | Wheat | 🔜 Rust, septoria, yellow rust |
@@ -265,6 +277,41 @@ rice_regnety_160_v1    -> Brown Spot             100.0%
 > ```
 >
 > ⚠️ Grad-CAM (`plantdoc explain`) is **not** available for rice models yet — they are all PyTorch, and Grad-CAM is currently Keras-only.
+
+---
+
+#### 🌿 PlantDoc  *(1.2.0+)*
+
+A **28-class** dataset of real-world leaf photos taken in the field (Singh et al., 2020), across 13 crops: Apple, Bell pepper, Blueberry, Cherry, Corn, Grape, Peach, Potato, Raspberry, Soybean, Squash, Strawberry and Tomato. Use it when your photos come from a phone in the field rather than a lab. Default model: **`plantdoc_efficientformerv2_s2_v1`**. Weights are downloaded from HuggingFace on first use (cached under `~/.plantdoc/`).
+
+| Registry name | Architecture | Test Acc | Macro-F1 |
+|---|---|---|---|
+| `plantdoc_efficientformerv2_s2_v1` *(default)* | EfficientFormerV2-S2 (12M) | 57.5% | 57.1 |
+| `plantdoc_mobilenetv4_conv_m_v1` | MobileNetV4-Conv-Medium (8M), the lighter option | 48.8% | 46.9 |
+
+```python
+from plantdoc_predictor import Predictor
+
+# Auto-picks the PlantDoc default model (EfficientFormerV2-S2)
+p = Predictor(dataset="plantdoc")
+p.predict("field_leaf.jpg", top_k=3)
+# {'model': 'plantdoc_efficientformerv2_s2_v1',
+#  'label': 'Tomato_leaf_late_blight', 'confidence': 0.952,
+#  'top_k': [{'label': 'Tomato_leaf_late_blight', 'confidence': 0.952},
+#            {'label': 'Potato_leaf_late_blight', 'confidence': 0.025},
+#            {'label': 'Tomato_mold_leaf',        'confidence': 0.010}]}
+
+# The lighter model
+Predictor(model_name="plantdoc_mobilenetv4_conv_m_v1").predict("field_leaf.jpg")
+```
+```bash
+plantdoc models --dataset plantdoc
+plantdoc predict field_leaf.jpg --dataset plantdoc --top-k 3
+```
+
+PlantDoc labels (e.g. `Tomato_leaf`, `Corn_rust_leaf`) differ from PlantVillage's `Crop___Disease` names. `GuardedPredictor` still splits them into `crop` / `disease` / `is_healthy` (`Tomato_leaf` → Tomato, healthy).
+
+> ⚠️ Grad-CAM (`plantdoc explain`) is not available for PlantDoc models yet, because they are PyTorch models.
 
 ---
 
