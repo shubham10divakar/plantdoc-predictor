@@ -204,7 +204,7 @@ class GuardedPredictor:
             }
 
         # --- Label parsing ---
-        parsed = parse_label(result["label"])
+        parsed = parse_label(result["label"], dataset=getattr(self._predictor, "model_dataset", None))
 
         result.update({
             "is_leaf": True,

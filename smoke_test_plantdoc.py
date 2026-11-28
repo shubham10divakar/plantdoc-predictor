@@ -1,19 +1,19 @@
 """
 smoke_test_plantdoc.py
 ----------------------
-Smoke test for the PlantDoc dataset (v1.2.0): frozen-backbone + MLP-head
-checkpoints (EfficientFormerV2-S2, MobileNetV4-Conv-M).
+Smoke test for the PlantDoc dataset (v1.3.0): the LoopMobileNetV4-M default and the
+frozen-backbone + MLP-head checkpoints (EfficientFormerV2-S2, MobileNetV4-Conv-M).
 
 Run from OUTSIDE the project directory after installing the wheel:
 
-    pip install dist/plantdoc_predictor-1.2.0-py3-none-any.whl
+    pip install dist/plantdoc_predictor-1.3.0-py3-none-any.whl
     cd C:\\Users\\Subham\\Desktop
     python "D:\\...\\smoke_test_plantdoc.py"
 
 Optional: set PLANTDOC_TEST_DIR to PlantDoc's official test folder
 (<dir>/<class>/*.jpg) to also check that accuracy matches the registry.
 
-Downloads both PlantDoc checkpoints on first run (~95 MB). Prints PASS / FAIL;
+Downloads the three PlantDoc checkpoints on first run (~130 MB). Prints PASS / FAIL;
 exit code 1 if any test fails.
 """
 
@@ -26,8 +26,10 @@ PASS = "✓ PASS"
 FAIL = "✗ FAIL"
 results = []
 
-DEFAULT_MODEL = "plantdoc_efficientformerv2_s2_v1"
+DEFAULT_MODEL = "plantdoc_loopmnv4_m_v1"
+EFF_MODEL = "plantdoc_efficientformerv2_s2_v1"
 LIGHT_MODEL = "plantdoc_mobilenetv4_conv_m_v1"
+ALL_MODELS = sorted([DEFAULT_MODEL, EFF_MODEL, LIGHT_MODEL])
 
 
 def check(label, fn):
@@ -55,7 +57,7 @@ PLANTDOC_CLASSES = load_datasets().get("plantdoc", {}).get("classes", [])
 
 
 def _version():
-    assert plantdoc_predictor.__version__ == "1.2.0", plantdoc_predictor.__version__
+    assert plantdoc_predictor.__version__ == "1.3.0", plantdoc_predictor.__version__
 
 
 def _datasets():
@@ -73,21 +75,21 @@ def _metadata():
 def _registry():
     models = load_model_registry()
     pd = [m["name"] for m in models if m.get("dataset") == "plantdoc"]
-    assert sorted(pd) == sorted([DEFAULT_MODEL, LIGHT_MODEL]), pd
+    assert sorted(pd) == ALL_MODELS, pd
     assert len([m for m in models if m.get("dataset") == "rice"]) == 7, "rice models changed"
     assert "rec_add_attention_v1" in [m["name"] for m in models], "plantvillage models missing"
 
 
 def _filter():
     names = list_available_models(dataset="plantdoc")
-    assert sorted(names) == sorted([DEFAULT_MODEL, LIGHT_MODEL]), names
+    assert sorted(names) == ALL_MODELS, names
 
 
-check("version is 1.2.0", _version)
+check("version is 1.3.0", _version)
 check("list_datasets() includes plantdoc + plantvillage + rice", _datasets)
-check("plantdoc metadata: 28 classes, efficientformerv2_s2 default", _metadata)
-check("registry: 2 plantdoc models, rice + plantvillage intact", _registry)
-check("list_available_models(dataset='plantdoc') returns the 2 models", _filter)
+check("plantdoc metadata: 28 classes, loopmnv4_m default", _metadata)
+check("registry: 3 plantdoc models, rice + plantvillage intact", _registry)
+check("list_available_models(dataset='plantdoc') returns the 3 models", _filter)
 
 # ---------------------------------------------------------------------------
 # 2. Label parsing for PlantDoc names
@@ -168,7 +170,7 @@ def _pil():
     assert a["label"] == b["label"] and abs(a["confidence"] - b["confidence"]) < 1e-5
 
 
-check("Predictor(dataset='plantdoc') resolves to efficientformerv2_s2", _load_default)
+check("Predictor(dataset='plantdoc') resolves to loopmnv4_m", _load_default)
 check("28 labels read from the checkpoint, in registry order", _labels)
 check("predict() returns a PlantDoc class", _predict)
 check("predict(top_k=5) sorted; all 28 probabilities sum to 1", _top_k)
@@ -177,14 +179,16 @@ check("PIL image input gives the same result as a path", _pil)
 # ---------------------------------------------------------------------------
 # 5. Lightweight model by name + batch
 # ---------------------------------------------------------------------------
-print("\n[5] MobileNetV4 by name + BatchPredictor")
+print("\n[5] Frozen-backbone models by name + BatchPredictor")
 
 
-def _light():
-    p = Predictor(model_name=LIGHT_MODEL, verbose=False)
-    r = p.predict(dummy_path)
-    assert r["label"] in PLANTDOC_CLASSES
-    print(f"         → {r['label']}  ({r['confidence']:.2%})")
+def _by_name(name):
+    def run():
+        p = Predictor(model_name=name, verbose=False)
+        r = p.predict(dummy_path)
+        assert r["label"] in PLANTDOC_CLASSES
+        print(f"         → {r['label']}  ({r['confidence']:.2%})")
+    return run
 
 
 def _batch():
@@ -193,7 +197,8 @@ def _batch():
     assert len(rs) == 2, rs
 
 
-check(f"Predictor(model_name='{LIGHT_MODEL}') loads + predicts", _light)
+check(f"Predictor(model_name='{EFF_MODEL}') loads + predicts", _by_name(EFF_MODEL))
+check(f"Predictor(model_name='{LIGHT_MODEL}') loads + predicts", _by_name(LIGHT_MODEL))
 check("BatchPredictor(dataset='plantdoc').run() on 2 images", _batch)
 
 # ---------------------------------------------------------------------------
@@ -218,7 +223,7 @@ if test_dir:
             assert abs(acc - reg[name]["accuracy"]) < 0.005, "accuracy differs from training"
         return run
 
-    for name in (DEFAULT_MODEL, LIGHT_MODEL):
+    for name in ALL_MODELS:
         check(f"{name} matches its training test accuracy", _accuracy(name))
 else:
     print("\n[6] Accuracy check skipped (set PLANTDOC_TEST_DIR to run it)")
@@ -243,7 +248,7 @@ def _cli_datasets():
 def _cli_models():
     r = _cli("models", "--dataset", "plantdoc")
     assert r.returncode == 0, f"exit {r.returncode}\n{r.stderr}"
-    assert DEFAULT_MODEL in r.stdout and LIGHT_MODEL in r.stdout
+    assert all(m in r.stdout for m in ALL_MODELS)
     assert "rice_swin_base_v1" not in r.stdout, "filter leaked rice models"
 
 

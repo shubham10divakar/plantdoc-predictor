@@ -238,6 +238,7 @@ class Predictor:
             self.input_size = tuple(model_info.get("input_size", [224, 224]))
             self.accuracy = model_info.get("accuracy", None)
             self.description = model_info.get("description", "")
+            self.model_dataset = model_info.get("dataset")   # registry dataset key (label parsing)
 
             if framework == "keras":
                 print('keras framework detected')

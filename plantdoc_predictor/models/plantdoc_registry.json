@@ -17,9 +17,9 @@
       ],
       "num_classes": 28,
       "status": "available",
-      "default_model": "plantdoc_efficientformerv2_s2_v1",
+      "default_model": "plantdoc_loopmnv4_m_v1",
       "source": "PlantDoc (Singh et al., 2020), official train/test split",
-      "description": "In-the-field leaf photos (cluttered backgrounds, several leaves per image) across 13 crops, 28 classes. Much harder than PlantVillage: expect roughly 50-60 % top-1 accuracy. Frozen ImageNet backbones with a trained MLP head; labels and preprocessing are read from each checkpoint."
+      "description": "In-the-field leaf photos (cluttered backgrounds, several leaves per image) across 13 crops, 28 classes. Much harder than PlantVillage: expect roughly 50-70 % top-1 accuracy. Default: LoopMobileNetV4-M (fine-tuned, 69.8 %); the two frozen-backbone + MLP-head models are kept. Labels and preprocessing are read from each checkpoint."
     }
   },
   "models": [

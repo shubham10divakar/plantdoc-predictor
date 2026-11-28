@@ -5,8 +5,8 @@
 **plantdoc-predictor** is a Python library for plant disease detection from leaf images. It wraps 20+ pre-trained deep learning models (Keras/TensorFlow and PyTorch) behind a unified, research-friendly API — so you can drop in a model, run inference, extract features, or benchmark architectures without rebuilding the scaffolding each time.
 
 - **PyPI:** `pip install plantdoc-predictor`
-- **Version:** 1.2.0
-- **Datasets:** PlantVillage (38 classes, 14 crops), PlantDoc (28 classes of in-the-field photos, 13 crops, 1.2.0+), Rice (6 classes, 1.1.0+)
+- **Version:** 1.3.0
+- **Datasets:** PlantVillage (38 classes, 14 crops), PlantDoc (28 classes of in-the-field photos, 13 crops, 1.2.0+), Rice (6 classes, 1.1.0+), Cassava (5), Plant Pathology 2020 (4, apple), PlantWild (89) and Rice Leaf BD (6) (1.3.0+)
 - **Models hosted on:** Hugging Face (auto-downloaded and cached in `~/.plantdoc/`)
 
 ---
@@ -127,10 +127,22 @@ Automatic preprocessing selection per model:
 
 ## Changelog
 
+### v1.3.0 — LoopMobileNetV4-M, 4 new datasets
+- **6 LoopMobileNetV4-M models** (`models/loopmobile_registry.json`, weights in `loopmobilenetv4_models/` on Hugging Face). Each is MobileNetV4-Conv-Medium, 8.6M params, fine-tuned end-to-end. Its stages 2–4 loop up to 3 times with shared weights, one BatchNorm set per pass and a top-down feedback path. An entropy early exit stops each image at the first pass with normalised entropy < `tau`, where `tau` was picked on the validation set. Test accuracy with the exit on:
+  - `plantdoc_loopmnv4_m_v1`: PlantDoc 69.8 %, macro-F1 66.0, **new PlantDoc default** (was `plantdoc_efficientformerv2_s2_v1`, still available)
+  - `plantvillage_loopmnv4_m_v1`: PlantVillage 99.6 %, macro-F1 99.4 (PlantVillage default unchanged)
+  - `cassava_loopmnv4_m_v1`: **new dataset `cassava`**, 5 classes, 85.5 %, macro-F1 73.9
+  - `plant_pathology_2020_loopmnv4_m_v1`: **new dataset `plant_pathology_2020`** (apple, 4 classes), 96.0 %, macro-F1 90.2
+  - `plantwild_loopmnv4_m_v1`: **new dataset `plantwild`**, 89 classes, 68.2 %, macro-F1 64.3
+  - `rice_leaf_bd_loopmnv4_m_v1`: **new dataset `rice_leaf_bd`**, 6 classes, 89.5 %, macro-F1 88.1. This is not the same dataset as `rice`, and the class lists differ.
+- **`PyTorchBackend`** reads `format: "loopmobile_v1"` bundles. The model code is `plantdoc_predictor/loop_mobile.py`, copied unchanged from the research repo. `predict()` adds `passes` (1–3), the number of loop passes the image used.
+- **Label parsing:** `parse_label(label, dataset=None)` has tables for Cassava, Plant Pathology 2020 and Rice Leaf BD, plus a rule for PlantWild (`'<crop> leaf'` = healthy). `GuardedPredictor` passes the model's dataset, so shared labels such as `Healthy` get the right crop. `Predictor.model_dataset` holds the registry dataset key.
+- `smoke_test_loopmobile.py`: one load and predict per model, plus the registry, the label parsing and the CLI.
+
 ### v1.2.0 — PlantDoc dataset
 - **New dataset `plantdoc`** (`models/plantdoc_registry.json`): 28 classes of in-the-field leaf photos across 13 crops. `Predictor(dataset="plantdoc")` loads the default model.
 - **2 PyTorch models**, each a frozen ImageNet timm backbone with a trained MLP head:
-  - `plantdoc_efficientformerv2_s2_v1` *(default)*: EfficientFormerV2-S2, 12M params, test acc 57.5 %, macro-F1 57.1
+  - `plantdoc_efficientformerv2_s2_v1` *(default until 1.3.0)*: EfficientFormerV2-S2, 12M params, test acc 57.5 %, macro-F1 57.1
   - `plantdoc_mobilenetv4_conv_m_v1`: MobileNetV4-Conv-Medium, 8M params, test acc 48.8 %, macro-F1 46.9
   - Scores are on PlantDoc's official test set (252 images) and were reproduced by the installed wheel.
 - **`PyTorchBackend`** reads a new checkpoint format: `backbone.*` + `head.*` with `model_spec`, `hidden`, `classes` and its own eval preprocessing (resize, center crop, mean/std). Selected with `"preprocessing": "bundle"`. No labels file is needed.

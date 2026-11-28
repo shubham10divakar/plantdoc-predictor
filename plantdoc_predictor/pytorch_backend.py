@@ -80,6 +80,43 @@ class _FrozenBackboneMLP(nn.Module):
         return self.head(self.backbone(x).flatten(1).float())
 
 
+# =========================================================================
+# LoopMobileNetV4-M checkpoint format (1.3.0+)
+#
+# MobileNetV4-Conv-M whose stages 2-4 run up to K = 3 times with the same
+# weights (one BatchNorm set per pass, top-down feedback), with a
+# parameter-free entropy exit: an image stops after the first pass whose
+# normalised prediction entropy is below tau, so easy images cost one pass.
+# The model code is loop_mobile.py (copied unchanged from the research repo).
+# The bundle carries format="loopmobile_v1", the loop config, tau (picked on
+# the validation set), classes and its eval preprocessing.
+# =========================================================================
+def _is_loopmobile_bundle(bundle):
+    return isinstance(bundle, dict) and bundle.get("format") == "loopmobile_v1"
+
+
+class _LoopMobileExit(nn.Module):
+    """LoopMobile with the entropy exit as its forward. `last_exit_pass` holds
+    the pass (1-based) each image of the last batch stopped at. With gradients
+    enabled (e.g. Grad-CAM) it runs all K_max passes instead, because the exit
+    path runs under no_grad."""
+
+    def __init__(self, net, tau, K_max, K_min=1, rule="entropy"):
+        super().__init__()
+        self.net = net
+        self.tau, self.K_max, self.K_min, self.rule = tau, K_max, K_min, rule
+        self.last_exit_pass = None
+
+    def forward(self, x):
+        if torch.is_grad_enabled():
+            self.last_exit_pass = torch.full((x.shape[0],), self.K_max, dtype=torch.long)
+            return self.net(x, K=self.K_max)
+        logits, k_exit = self.net(x, tau=self.tau, K=self.K_max, K_min=self.K_min,
+                                  agree=self.rule == "entropy+agree")
+        self.last_exit_pass = k_exit.cpu()
+        return logits
+
+
 class PyTorchBackend:
     def __init__(
     self,
@@ -106,7 +143,18 @@ class PyTorchBackend:
         # =========================================
         self._bundle_class_to_idx = None
         self._bundle_preproc = None
-        if _is_frozen_mlp_bundle(bundle):
+        if _is_loopmobile_bundle(bundle):
+            # =========================================
+            # CASE L: LoopMobileNetV4-M + entropy exit
+            # =========================================
+            self.model = self._load_loopmobile_model(bundle)
+            self._bundle_class_to_idx = {c: i for i, c in enumerate(bundle["classes"])}
+            self._bundle_preproc = dict(
+                resize=list(bundle["resize"]), img_size=bundle["img_size"],
+                mean=list(bundle["mean"]), std=list(bundle["std"]))
+            self.input_size = (bundle["img_size"], bundle["img_size"])
+
+        elif _is_frozen_mlp_bundle(bundle):
             # =========================================
             # CASE F: frozen backbone + MLP head (PlantDoc models)
             # =========================================
@@ -202,6 +250,17 @@ class PyTorchBackend:
         elif self._bundle_class_to_idx:
             idx_to_class = {v: k for k, v in self._bundle_class_to_idx.items()}
             self.labels = [idx_to_class[i] for i in range(len(idx_to_class))]
+
+    def _load_loopmobile_model(self, bundle):
+        """Rebuild LoopMobileNetV4-M (no pretrained download), load weights, wrap with the exit."""
+        from .loop_mobile import LoopMobile
+        base = timm.create_model(bundle["timm_name"], pretrained=False,
+                                 num_classes=bundle["num_classes"])
+        net = LoopMobile(bundle["arch"], K=bundle["K"], n_bn_sets=bundle.get("n_bn_sets"),
+                         span=bundle.get("span", "s2-4"), up=bundle.get("up", "nearest"), base=base)
+        net.load_state_dict(bundle["state_dict"])
+        return _LoopMobileExit(net, bundle["tau"], bundle["K_max"], bundle.get("K_min", 1),
+                               bundle.get("rule", "entropy"))
 
     def _load_frozen_mlp_model(self, bundle):
         """Rebuild a PlantFT frozen-backbone + MLP-head export, then load weights."""
@@ -308,6 +367,9 @@ class PyTorchBackend:
         }
         if top_k > 1:
             result["top_k"] = top_results
+        exit_pass = getattr(self.model, "last_exit_pass", None)
+        if exit_pass is not None:              # LoopMobile: how many passes this image needed
+            result["passes"] = int(exit_pass[0])
 
         return result
 
@@ -354,8 +416,9 @@ class PyTorchBackend:
             img = Image.open(img_input).convert("RGB")
     
         # -----------------------------------
-        # "bundle" (PlantDoc frozen-MLP models) — the checkpoint's own eval
-        # transform: resize short edge, center-crop, normalise with its mean/std
+        # "bundle" (PlantDoc frozen-MLP and LoopMobile models) — the checkpoint's
+        # own eval transform: resize (short edge, or [h, w] for LoopMobile),
+        # center-crop, normalise with its mean/std
         # -----------------------------------
         if self.preprocessing_type == "bundle":
             if not self._bundle_preproc:

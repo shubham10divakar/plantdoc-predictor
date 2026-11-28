@@ -7,14 +7,14 @@
 
 ---
 
-A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models — now with **multi-dataset support** (PlantVillage + PlantDoc + Rice, and more on the way), selectable through a single `dataset` argument.
+A **Python library for predicting plant diseases** from leaf images using pre-trained or custom deep learning models — now with **multi-dataset support** (PlantVillage, PlantDoc, Rice, Rice Leaf BD, Cassava, Plant Pathology 2020 and PlantWild), selectable through a single `dataset` argument.
 
 ---
 
 ## 🚀 Features
 
 - ✅ **Pretrained models included** — Ready-to-use architectures like **InceptionV3**, **ResNet50**, **MobileNetV2**, ViT, Swin, DeiT3 and more.
-- 🌍 **Multi-dataset support** *(1.1.0+)* — Detect diseases across **multiple datasets** (PlantVillage 38-class + PlantDoc 28-class + Rice 6-class, more coming) via a single `dataset` argument. Pick a dataset and the best model is chosen for you.
+- 🌍 **Multi-dataset support** *(1.1.0+)* — Detect diseases across **multiple datasets** (PlantVillage 38-class, PlantDoc 28-class, Rice 6-class, Rice Leaf BD 6-class, Cassava 5-class, Plant Pathology 2020 4-class, PlantWild 89-class) via a single `dataset` argument. Pick a dataset and the best model is chosen for you.
 - 🧠 **Unified API** — One interface for both built-in and custom `.h5` / `.pth` models from Keras **and** PyTorch.  
 - 🧩 **Custom model support** — Load your own model and label mapping JSON.  
 - 🌱 **Extensible** — Add a whole new dataset by dropping in one `<dataset>_registry.json` — no code changes.  
@@ -34,6 +34,7 @@ A **Python library for predicting plant diseases** from leaf images using pre-tr
 - 🔥 **Grad-CAM Explainability** — `ExplainablePredictor` overlays a heatmap showing which leaf regions drove the prediction *(1.0.3+)*.
 - 🌍 **Multi-Dataset Support** — Select a dataset with `Predictor(dataset="rice")`; each dataset lives in its own auto-merged registry file. Ships **7 PyTorch rice models** *(1.1.0+)*.
 - 🌿 **PlantDoc (in-the-field images)** — `Predictor(dataset="plantdoc")` for real-world 28-class leaf photos, with 2 lightweight PyTorch models (EfficientFormerV2-S2, MobileNetV4) *(1.2.0+)*.
+- 🔁 **LoopMobileNetV4-M** — a phone-sized looped CNN with an **early exit**: easy images stop after one pass, hard ones get up to three. One model per dataset across **6 datasets**, incl. 4 new ones (Cassava, Plant Pathology 2020, PlantWild, Rice Leaf BD); new PlantDoc default (69.8%) *(1.3.0+)*.
 
 ---
 
@@ -129,14 +130,31 @@ The original model zoo, fine-tuned on the **PlantVillage 38-class** dataset (0.2
 
 ### 🌿 PlantDoc — 28-class in-the-field dataset  *(1.2.0+)*
 
-**2 PyTorch (timm)** models for **PlantDoc**: real-world photos with cluttered backgrounds, several leaves per image and varied lighting, across 13 crops. Select with `Predictor(dataset="plantdoc")`. Default model: **`plantdoc_efficientformerv2_s2_v1`**. Each is a **frozen ImageNet backbone with a trained MLP head**; labels and preprocessing are read from the checkpoint.
+**2 PyTorch (timm)** models for **PlantDoc**: real-world photos with cluttered backgrounds, several leaves per image and varied lighting, across 13 crops. Since 1.3.0, `Predictor(dataset="plantdoc")` loads **`plantdoc_loopmnv4_m_v1`** (69.8%, see LoopMobileNetV4-M below). Both models below are still available by name. Each is a **frozen ImageNet backbone with a trained MLP head**; labels and preprocessing are read from the checkpoint.
 
 | Model Name | `model_name` | Params | Input Size | Test Acc | Macro-F1 | Framework |
 |-------------|--------------|--------|------------|----------|----------|-----------|
-| **EfficientFormerV2-S2** *(default)* | `plantdoc_efficientformerv2_s2_v1` | 12M | 224×224 | **57.5%** | 57.1 | PyTorch |
+| **EfficientFormerV2-S2** | `plantdoc_efficientformerv2_s2_v1` | 12M | 224×224 | **57.5%** | 57.1 | PyTorch |
 | **MobileNetV4-Conv-Medium** | `plantdoc_mobilenetv4_conv_m_v1` | 8M | 224×224 | 48.8% | 46.9 | PyTorch |
 
-> ⚠️ PlantDoc is **much harder** than PlantVillage, so expect roughly 50–60% top-1 accuracy, not 99%. Scores are on PlantDoc's official test set (252 images). Use `top_k=3` for a short list of likely diseases.
+> ⚠️ PlantDoc is **much harder** than PlantVillage, so expect roughly 50–70% top-1 accuracy, not 99%. Scores are on PlantDoc's official test set (252 images). Use `top_k=3` for a short list of likely diseases.
+
+---
+
+### 🔁 LoopMobileNetV4-M — 6 datasets  *(1.3.0+)*
+
+**LoopMobileNetV4-M** (8.6M params) is MobileNetV4-Conv-Medium, fine-tuned end-to-end, with its stages 2–4 run **up to 3 times with the same weights** (one BatchNorm set per pass, plus a small top-down feedback path). After every pass it checks how sure it is (normalised prediction entropy). If it is below a threshold `tau`, picked on the validation set, the image stops there. Easy images cost one pass (0.83 GMACs); hard ones get up to three (2.19 GMACs). The checkpoint carries `tau`, the labels and the preprocessing. `predict()` adds a `passes` field saying how many passes the image used.
+
+| Dataset (`dataset=`) | `model_name` | Classes | Test images | Test Acc | Macro-F1 | Avg passes | Avg GMACs |
+|---|---|---|---|---|---|---|---|
+| PlantDoc (`plantdoc`, **new default**) | `plantdoc_loopmnv4_m_v1` | 28 | 252 | **69.8%** | 66.0 | 1.71 | 1.31 |
+| PlantVillage (`plantvillage`) | `plantvillage_loopmnv4_m_v1` | 38 | 8,146 | **99.6%** | 99.4 | 1.00 | 0.83 |
+| Cassava (`cassava`, new) | `cassava_loopmnv4_m_v1` | 5 | 3,210 | **85.5%** | 73.9 | 1.00 | 0.83 |
+| Plant Pathology 2020 (`plant_pathology_2020`, new) | `plant_pathology_2020_loopmnv4_m_v1` | 4 | 274 | **96.0%** | 90.2 | 1.18 | 0.95 |
+| PlantWild (`plantwild`, new) | `plantwild_loopmnv4_m_v1` | 89 | 2,782 | **68.2%** | 64.3 | 1.00 | 0.83 |
+| Rice Leaf BD (`rice_leaf_bd`, new) | `rice_leaf_bd_loopmnv4_m_v1` | 6 | 1,466 | **89.5%** | 88.1 | 1.28 | 1.02 |
+
+> Scores are on held-out test sets with the early exit on (single seed, 42). PlantDoc uses its official test split. The other datasets use a stratified 70/15/15 split. On PlantVillage, Cassava and PlantWild the validation set picked `tau = 1.01`, so every image exits after pass 1. On those three datasets the extra passes gave no gain.
 
 ---
 
@@ -173,10 +191,13 @@ PlantDoc-Predictor now ships models across **multiple datasets**, selectable thr
 
 | Dataset | Classes | Images | Crops | Notes |
 |---------|---------|--------|-------|-------|
-| **PlantVillage** | 38 | ~54K | 14 crops | ✅ Available — lab-condition images (23 models) |
+| **PlantVillage** | 38 | ~54K | 14 crops | ✅ Available — lab-condition images (24 models) |
 | **Rice Leaf Disease** | 6 | ~3.8K | Rice | ✅ Available — 7 PyTorch models (bacterial leaf blight, brown spot, healthy, leaf blast, leaf scald, sheath blight) |
-| **PlantDoc** | 28 | ~2.6K | 13 crops | ✅ Available *(1.2.0+)* — real-world field images, much harder (2 PyTorch models) |
-| **Cassava Leaf Disease** | 5 | ~21K | Cassava | 🔜 Kaggle competition dataset, field images |
+| **PlantDoc** | 28 | ~2.6K | 13 crops | ✅ Available *(1.2.0+)* — real-world field images, much harder (3 PyTorch models) |
+| **Cassava Leaf Disease** (`cassava`) | 5 | ~21K | Cassava | ✅ Available *(1.3.0+)* — Kaggle 2020 field photos (LoopMobileNetV4-M) |
+| **Plant Pathology 2020** (`plant_pathology_2020`) | 4 | ~1.8K | Apple | ✅ Available *(1.3.0+)* — FGVC7 orchard photos: healthy, rust, scab, multiple diseases |
+| **PlantWild** (`plantwild`) | 89 | ~18.5K | 33 plants | ✅ Available *(1.3.0+)* — in-the-wild web photos, hard |
+| **Rice Leaf BD** (`rice_leaf_bd`) | 6 | ~9.8K | Rice | ✅ Available *(1.3.0+)* — Bangladeshi field photos: blast, brown spot, healthy, leaf smut, tungro, sheath blight |
 | **Citrus Disease** | 5 | ~759 | Citrus | 🔜 Blackspot, canker, greening, healthy |
 | **Wheat Disease** | 3+ | varies | Wheat | 🔜 Rust, septoria, yellow rust |
 | **Corn / Maize Disease** | 4 | ~3K | Maize | 🔜 Blight, common rust, gray leaf spot |
@@ -282,27 +303,26 @@ rice_regnety_160_v1    -> Brown Spot             100.0%
 
 #### 🌿 PlantDoc  *(1.2.0+)*
 
-A **28-class** dataset of real-world leaf photos taken in the field (Singh et al., 2020), across 13 crops: Apple, Bell pepper, Blueberry, Cherry, Corn, Grape, Peach, Potato, Raspberry, Soybean, Squash, Strawberry and Tomato. Use it when your photos come from a phone in the field rather than a lab. Default model: **`plantdoc_efficientformerv2_s2_v1`**. Weights are downloaded from HuggingFace on first use (cached under `~/.plantdoc/`).
+A **28-class** dataset of real-world leaf photos taken in the field (Singh et al., 2020), across 13 crops: Apple, Bell pepper, Blueberry, Cherry, Corn, Grape, Peach, Potato, Raspberry, Soybean, Squash, Strawberry and Tomato. Use it when your photos come from a phone in the field rather than a lab. Default model: **`plantdoc_loopmnv4_m_v1`** *(1.3.0+; was `plantdoc_efficientformerv2_s2_v1`)*. Weights are downloaded from HuggingFace on first use (cached under `~/.plantdoc/`).
 
 | Registry name | Architecture | Test Acc | Macro-F1 |
 |---|---|---|---|
-| `plantdoc_efficientformerv2_s2_v1` *(default)* | EfficientFormerV2-S2 (12M) | 57.5% | 57.1 |
-| `plantdoc_mobilenetv4_conv_m_v1` | MobileNetV4-Conv-Medium (8M), the lighter option | 48.8% | 46.9 |
+| `plantdoc_loopmnv4_m_v1` *(default)* | LoopMobileNetV4-M (8.6M), fine-tuned, early exit | 69.8% | 66.0 |
+| `plantdoc_efficientformerv2_s2_v1` | EfficientFormerV2-S2 (12M), frozen backbone + MLP head | 57.5% | 57.1 |
+| `plantdoc_mobilenetv4_conv_m_v1` | MobileNetV4-Conv-Medium (8M), frozen backbone + MLP head | 48.8% | 46.9 |
 
 ```python
 from plantdoc_predictor import Predictor
 
-# Auto-picks the PlantDoc default model (EfficientFormerV2-S2)
+# Auto-picks the PlantDoc default model (LoopMobileNetV4-M)
 p = Predictor(dataset="plantdoc")
 p.predict("field_leaf.jpg", top_k=3)
-# {'model': 'plantdoc_efficientformerv2_s2_v1',
+# {'model': 'plantdoc_loopmnv4_m_v1',
 #  'label': 'Tomato_leaf_late_blight', 'confidence': 0.952,
-#  'top_k': [{'label': 'Tomato_leaf_late_blight', 'confidence': 0.952},
-#            {'label': 'Potato_leaf_late_blight', 'confidence': 0.025},
-#            {'label': 'Tomato_mold_leaf',        'confidence': 0.010}]}
+#  'top_k': [...], 'passes': 1}
 
-# The lighter model
-Predictor(model_name="plantdoc_mobilenetv4_conv_m_v1").predict("field_leaf.jpg")
+# The frozen-backbone models from 1.2.0
+Predictor(model_name="plantdoc_efficientformerv2_s2_v1").predict("field_leaf.jpg")
 ```
 ```bash
 plantdoc models --dataset plantdoc
@@ -312,6 +332,32 @@ plantdoc predict field_leaf.jpg --dataset plantdoc --top-k 3
 PlantDoc labels (e.g. `Tomato_leaf`, `Corn_rust_leaf`) differ from PlantVillage's `Crop___Disease` names. `GuardedPredictor` still splits them into `crop` / `disease` / `is_healthy` (`Tomato_leaf` → Tomato, healthy).
 
 > ⚠️ Grad-CAM (`plantdoc explain`) is not available for PlantDoc models yet, because they are PyTorch models.
+
+---
+
+#### 🔁 Cassava, Plant Pathology 2020, PlantWild, Rice Leaf BD  *(1.3.0+)*
+
+Four new datasets, each with one **LoopMobileNetV4-M** model, which is also the dataset's default (scores in the LoopMobileNetV4-M table above).
+
+```python
+from plantdoc_predictor import Predictor
+
+Predictor(dataset="cassava").predict("cassava.jpg")              # 5 classes, e.g. 'Cassava Mosaic Disease (CMD)'
+Predictor(dataset="plant_pathology_2020").predict("apple.jpg")   # healthy / rust / scab / multiple_diseases
+Predictor(dataset="plantwild").predict("photo.jpg", top_k=5)     # 89 classes, e.g. 'tomato late blight'
+Predictor(dataset="rice_leaf_bd").predict("rice.jpg")            # Blast, Brown spot, Healthy, Leaf smut, Rice Tungro, Sheath blight
+
+# PlantVillage has one too (not the default there)
+Predictor(model_name="plantvillage_loopmnv4_m_v1").predict("leaf.jpg")
+# {'model': 'plantvillage_loopmnv4_m_v1', 'label': 'Tomato___Late_blight', 'confidence': 0.97, 'passes': 1}
+```
+```bash
+plantdoc predict cassava.jpg --dataset cassava
+```
+
+`passes` says how many loop passes the image used before it was confident enough (1–3). `GuardedPredictor` maps these labels to `crop` / `disease` / `is_healthy` too, e.g. `rust` → Apple, Rust; `Healthy` from `cassava` → Cassava, healthy.
+
+> 🌾 `rice` and `rice_leaf_bd` are **different datasets** with different classes (`rice` has Bacterial Leaf Blight and Leaf scald, `rice_leaf_bd` has Leaf smut and Tungro). Use the one whose classes cover the diseases you expect.
 
 ---
 
@@ -418,6 +464,7 @@ The following table compares the pretrained models included in **PlantDoc-Predic
 | **EfficientNetB50 v1** | ~30M | 224×224 | 97.8% | Keras | Accuracy-efficiency tradeoff |
 | **DenseNet210 v1** | ~20M | 224×224 | 97.0% | Keras | Very deep dense architecture |
 | **MobileNetV2 v1** | ~3.5M | 224×224 | 96.8% | Keras | Mobile / edge devices |
+| **LoopMobileNetV4-M v1** *(1.3.0)* | ~8.6M | 224×224 | 99.6% | PyTorch | Phone-sized looped CNN with early exit (`plantvillage_loopmnv4_m_v1`) |
 | **VGG16 v1** | ~138M | 224×224 | 96.8% | Keras | Benchmark model |
 | **AlexNet v1** | ~60M | 224×224 | 92.8% | Keras | Historical baseline |
 
