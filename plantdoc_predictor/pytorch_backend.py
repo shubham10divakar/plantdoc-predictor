@@ -117,6 +117,30 @@ class _LoopMobileExit(nn.Module):
         return logits
 
 
+# =========================================================================
+# IMHA checkpoint format (1.4.0+)
+#
+# Interacting Multi-Head Attention (CVIP 2026): residual-SE multi-scale CNN
+# backbone + K entropy-guided attention heads refined over T iterations
+# (~1.7M params). Model code is imha.py (copied from the research repo).
+# The bundle carries format="imha_v1", the model config, classes and its eval
+# preprocessing (stretch to 224x224, [0, 1], mean 0 / std 1).
+# =========================================================================
+def _is_imha_bundle(bundle):
+    return isinstance(bundle, dict) and bundle.get("format") == "imha_v1"
+
+
+class _IMHALogits(nn.Module):
+    """IMHANet returns a dict (logits, attentions, losses); expose only the logits."""
+
+    def __init__(self, net):
+        super().__init__()
+        self.net = net
+
+    def forward(self, x):
+        return self.net(x)["logits"]
+
+
 class PyTorchBackend:
     def __init__(
     self,
@@ -148,6 +172,20 @@ class PyTorchBackend:
             # CASE L: LoopMobileNetV4-M + entropy exit
             # =========================================
             self.model = self._load_loopmobile_model(bundle)
+            self._bundle_class_to_idx = {c: i for i, c in enumerate(bundle["classes"])}
+            self._bundle_preproc = dict(
+                resize=list(bundle["resize"]), img_size=bundle["img_size"],
+                mean=list(bundle["mean"]), std=list(bundle["std"]))
+            self.input_size = (bundle["img_size"], bundle["img_size"])
+
+        elif _is_imha_bundle(bundle):
+            # =========================================
+            # CASE I: IMHA (Interacting Multi-Head Attention)
+            # =========================================
+            from .imha import IMHANet
+            net = IMHANet(num_classes=bundle["num_classes"], **bundle["model"])
+            net.load_state_dict(bundle["state_dict"])
+            self.model = _IMHALogits(net)
             self._bundle_class_to_idx = {c: i for i, c in enumerate(bundle["classes"])}
             self._bundle_preproc = dict(
                 resize=list(bundle["resize"]), img_size=bundle["img_size"],

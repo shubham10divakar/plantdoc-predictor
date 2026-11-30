@@ -91,6 +91,13 @@ Subham Divakar, Rojalina Priyadarshini — https://ieeexplore.ieee.org/abstract/
 - **Label parsing** (`utils/label_parser.py`): auto-splits `Apple___Apple_scab` → structured fields
 - `transformers>=4.30.0` added to `install_requires`
 
+### v1.4.0 — IMHA (CVIP 2026), new dataset `plantvillage_apple`
+- **3 IMHA models** (`models/imha_registry.json`, weights in `imha_models/` on Hugging Face): Interacting Multi-Head Attention, 1.7M params, residual-SE multi-scale CNN + 4 entropy-guided heads refined over 3 iterations. Model code `imha.py` (copied from the research repo); bundle format `imha_v1` loaded by `PyTorchBackend`. Test accuracy:
+  - `IMHA-PlantVillage-v1`: PlantVillage 98.2 %, macro-F1 97.3 (PlantVillage default unchanged)
+  - `IMHA-Apple-v1`: **new dataset `plantvillage_apple`** (PlantVillage Apple___* classes), 98.4 %, macro-F1 97.3, its default
+  - `IMHA-PlantDoc-v1`: PlantDoc 27 classes (spider mites dropped), 35.7 %, macro-F1 31.6 (PlantDoc default unchanged)
+- `smoke_test_imha.py`
+
 ### v1.3.0 — LoopMobileNetV4-M, 4 new datasets
 - **6 LoopMobileNetV4-M models** (`models/loopmobile_registry.json`, weights in `loopmobilenetv4_models/` on Hugging Face). Each is MobileNetV4-Conv-Medium, 8.6M params, fine-tuned end-to-end. Its stages 2–4 loop up to 3 times with shared weights, one BatchNorm set per pass and a top-down feedback path. An entropy early exit stops each image at the first pass with normalised entropy < `tau`, where `tau` was picked on the validation set. Test accuracy with the exit on:
   - `plantdoc_loopmnv4_m_v1`: PlantDoc 69.8 %, macro-F1 66.0, **new PlantDoc default** (was `plantdoc_efficientformerv2_s2_v1`, still available)

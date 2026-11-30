@@ -35,6 +35,7 @@ A **Python library for predicting plant diseases** from leaf images using pre-tr
 - 🌍 **Multi-Dataset Support** — Select a dataset with `Predictor(dataset="rice")`; each dataset lives in its own auto-merged registry file. Ships **7 PyTorch rice models** *(1.1.0+)*.
 - 🌿 **PlantDoc (in-the-field images)** — `Predictor(dataset="plantdoc")` for real-world 28-class leaf photos, with 2 lightweight PyTorch models (EfficientFormerV2-S2, MobileNetV4) *(1.2.0+)*.
 - 🔁 **LoopMobileNetV4-M** — a phone-sized looped CNN with an **early exit**: easy images stop after one pass, hard ones get up to three. One model per dataset across **6 datasets**, incl. 4 new ones (Cassava, Plant Pathology 2020, PlantWild, Rice Leaf BD); new PlantDoc default (69.8%) *(1.3.0+)*.
+- 🧠 **IMHA (Interacting Multi-Head Attention, CVIP 2026)** — a 1.7M-param research model with entropy-guided, iteratively refined attention heads, for PlantVillage (98.2%), PlantDoc and the new **PlantVillage Apple** dataset (98.4%) *(1.4.0+)*.
 
 ---
 
@@ -156,6 +157,27 @@ The original model zoo, fine-tuned on the **PlantVillage 38-class** dataset (0.2
 
 > Scores are on held-out test sets with the early exit on (single seed, 42). PlantDoc uses its official test split. The other datasets use a stratified 70/15/15 split. On PlantVillage, Cassava and PlantWild the validation set picked `tau = 1.01`, so every image exits after pass 1. On those three datasets the extra passes gave no gain.
 
+### 🧠 IMHA — Interacting Multi-Head Attention  *(1.4.0+)*
+
+**IMHA** (*Entropy-Guided Iterative Multi-Head Interaction for Fine-Grained Plant Disease Detection*, Divakar & Priyadarshini, **CVIP 2026**) is a small (1.7M params) PyTorch model. A residual-SE multi-scale CNN turns the leaf into 28×28 tokens. Four token-level classifiers score every token; tokens with low prediction entropy get more attention. The pooled descriptor is fed back into the tokens through a gated update, three times. A diversity loss keeps the heads looking at different regions. Pure PyTorch (no timm); input is the photo stretched to 224×224 in [0, 1]. Code: [IMHA repo](https://github.com/shubham10divakar/IMHA---Interacting-multihead-attention---CVIP-2026).
+
+| Dataset (`dataset=`) | `model_name` | Classes | Test images | Test Acc | Macro-F1 |
+|---|---|---|---|---|---|
+| PlantVillage (`plantvillage`) | `IMHA-PlantVillage-v1` | 38 | 5,425 | **98.2%** | 97.3 |
+| PlantVillage Apple (`plantvillage_apple`, **new**, default) | `IMHA-Apple-v1` | 4 | 316 | **98.4%** | 97.3 |
+| PlantDoc (`plantdoc`) | `IMHA-PlantDoc-v1` | 27 | 252 | 35.7% | 31.6 |
+
+> Single training run each (seed 42) of the PyTorch port. PlantVillage and Apple use a stratified 80/10/10 split; PlantDoc uses its official test split and drops `Tomato_two_spotted_spider_mites_leaf` (no test images), so `IMHA-PlantDoc-v1` predicts 27 of the 28 PlantDoc classes. It was trained from scratch on PlantDoc's ~2.3K images and is far behind `plantdoc_loopmnv4_m_v1` (69.8%); use that one for field photos.
+
+```python
+from plantdoc_predictor import Predictor
+
+Predictor(model_name="IMHA-PlantVillage-v1").predict("leaf.jpg", top_k=3)
+# {'model': 'IMHA-PlantVillage-v1', 'label': 'Peach___Bacterial_spot', 'confidence': 0.99, 'top_k': [...]}
+Predictor(dataset="plantvillage_apple").predict("apple_leaf.jpg")   # -> IMHA-Apple-v1
+# labels: Apple___Apple_scab, Apple___Black_rot, Apple___Cedar_apple_rust, Apple___healthy
+```
+
 ---
 
 ## 🧪 Research Models (Published Work)
@@ -198,6 +220,7 @@ PlantDoc-Predictor now ships models across **multiple datasets**, selectable thr
 | **Plant Pathology 2020** (`plant_pathology_2020`) | 4 | ~1.8K | Apple | ✅ Available *(1.3.0+)* — FGVC7 orchard photos: healthy, rust, scab, multiple diseases |
 | **PlantWild** (`plantwild`) | 89 | ~18.5K | 33 plants | ✅ Available *(1.3.0+)* — in-the-wild web photos, hard |
 | **Rice Leaf BD** (`rice_leaf_bd`) | 6 | ~9.8K | Rice | ✅ Available *(1.3.0+)* — Bangladeshi field photos: blast, brown spot, healthy, leaf smut, tungro, sheath blight |
+| **PlantVillage Apple** (`plantvillage_apple`) | 4 | ~3.2K | Apple | ✅ Available *(1.4.0+)* — PlantVillage apple leaves: scab, black rot, cedar apple rust, healthy (IMHA) |
 | **Citrus Disease** | 5 | ~759 | Citrus | 🔜 Blackspot, canker, greening, healthy |
 | **Wheat Disease** | 3+ | varies | Wheat | 🔜 Rust, septoria, yellow rust |
 | **Corn / Maize Disease** | 4 | ~3K | Maize | 🔜 Blight, common rust, gray leaf spot |
@@ -465,6 +488,7 @@ The following table compares the pretrained models included in **PlantDoc-Predic
 | **DenseNet210 v1** | ~20M | 224×224 | 97.0% | Keras | Very deep dense architecture |
 | **MobileNetV2 v1** | ~3.5M | 224×224 | 96.8% | Keras | Mobile / edge devices |
 | **LoopMobileNetV4-M v1** *(1.3.0)* | ~8.6M | 224×224 | 99.6% | PyTorch | Phone-sized looped CNN with early exit (`plantvillage_loopmnv4_m_v1`) |
+| **IMHA v1** *(1.4.0)* | ~1.7M | 224×224 | 98.2% | PyTorch | Entropy-guided interacting attention heads, CVIP 2026 (`IMHA-PlantVillage-v1`) |
 | **VGG16 v1** | ~138M | 224×224 | 96.8% | Keras | Benchmark model |
 | **AlexNet v1** | ~60M | 224×224 | 92.8% | Keras | Historical baseline |
 

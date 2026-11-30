@@ -5,8 +5,8 @@
 **plantdoc-predictor** is a Python library for plant disease detection from leaf images. It wraps 20+ pre-trained deep learning models (Keras/TensorFlow and PyTorch) behind a unified, research-friendly API — so you can drop in a model, run inference, extract features, or benchmark architectures without rebuilding the scaffolding each time.
 
 - **PyPI:** `pip install plantdoc-predictor`
-- **Version:** 1.3.0
-- **Datasets:** PlantVillage (38 classes, 14 crops), PlantDoc (28 classes of in-the-field photos, 13 crops, 1.2.0+), Rice (6 classes, 1.1.0+), Cassava (5), Plant Pathology 2020 (4, apple), PlantWild (89) and Rice Leaf BD (6) (1.3.0+)
+- **Version:** 1.4.0
+- **Datasets:** PlantVillage (38 classes, 14 crops), PlantDoc (28 classes of in-the-field photos, 13 crops, 1.2.0+), Rice (6 classes, 1.1.0+), Cassava (5), Plant Pathology 2020 (4, apple), PlantWild (89) and Rice Leaf BD (6) (1.3.0+), PlantVillage Apple (4, 1.4.0+)
 - **Models hosted on:** Hugging Face (auto-downloaded and cached in `~/.plantdoc/`)
 
 ---
@@ -126,6 +126,13 @@ Automatic preprocessing selection per model:
 ---
 
 ## Changelog
+
+### v1.4.0 — IMHA (CVIP 2026), new dataset `plantvillage_apple`
+- **3 IMHA models** (`models/imha_registry.json`, weights in `imha_models/` on Hugging Face): Interacting Multi-Head Attention, 1.7M params, residual-SE multi-scale CNN + 4 entropy-guided heads refined over 3 iterations. Model code `imha.py` (copied from the research repo); bundle format `imha_v1` loaded by `PyTorchBackend`. Test accuracy:
+  - `IMHA-PlantVillage-v1`: PlantVillage 98.2 %, macro-F1 97.3 (PlantVillage default unchanged)
+  - `IMHA-Apple-v1`: **new dataset `plantvillage_apple`** (PlantVillage Apple___* classes), 98.4 %, macro-F1 97.3, its default
+  - `IMHA-PlantDoc-v1`: PlantDoc 27 classes (spider mites dropped), 35.7 %, macro-F1 31.6 (PlantDoc default unchanged)
+- `smoke_test_imha.py`
 
 ### v1.3.0 — LoopMobileNetV4-M, 4 new datasets
 - **6 LoopMobileNetV4-M models** (`models/loopmobile_registry.json`, weights in `loopmobilenetv4_models/` on Hugging Face). Each is MobileNetV4-Conv-Medium, 8.6M params, fine-tuned end-to-end. Its stages 2–4 loop up to 3 times with shared weights, one BatchNorm set per pass and a top-down feedback path. An entropy early exit stops each image at the first pass with normalised entropy < `tau`, where `tau` was picked on the validation set. Test accuracy with the exit on:

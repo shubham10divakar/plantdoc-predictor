@@ -1,0 +1,68 @@
+{
+  "datasets": {
+    "plantvillage_apple": {
+      "display_name": "PlantVillage Apple (4 classes)",
+      "crops": [
+        "Apple"
+      ],
+      "classes": [
+        "Apple___Apple_scab",
+        "Apple___Black_rot",
+        "Apple___Cedar_apple_rust",
+        "Apple___healthy"
+      ],
+      "num_classes": 4,
+      "status": "available",
+      "default_model": "IMHA-Apple-v1",
+      "source": "PlantVillage color images, Apple___* classes only, stratified 80/10/10 split, seed 42",
+      "description": "Lab photos of single apple leaves (PlantVillage subset): apple scab, black rot, cedar apple rust, healthy."
+    }
+  },
+  "models": [
+    {
+      "name": "IMHA-PlantVillage-v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/imha_models/IMHA-PlantVillage-v1.pth",
+      "input_size": [
+        224,
+        224
+      ],
+      "accuracy": 0.9818,
+      "macro_f1": 0.9732,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantvillage",
+      "description": "IMHA (Interacting Multi-Head Attention, CVIP 2026; 1.7M params): residual-SE multi-scale CNN backbone + 4 entropy-guided attention heads refined over 3 iterations; PlantVillage 38-class, test acc 98.2 %, macro-F1 97.3 (80/10/10 split, seed 42)"
+    },
+    {
+      "name": "IMHA-PlantDoc-v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/imha_models/IMHA-PlantDoc-v1.pth",
+      "input_size": [
+        224,
+        224
+      ],
+      "accuracy": 0.3571,
+      "macro_f1": 0.3157,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantdoc",
+      "description": "IMHA (Interacting Multi-Head Attention, CVIP 2026; 1.7M params): residual-SE multi-scale CNN backbone + 4 entropy-guided attention heads refined over 3 iterations; PlantDoc 27-class (Tomato_two_spotted_spider_mites_leaf dropped: no test images), official test split, test acc 35.7 %, macro-F1 31.6, top-3 65.1 %; trained from scratch on PlantDoc only"
+    },
+    {
+      "name": "IMHA-Apple-v1",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/imha_models/IMHA-Apple-v1.pth",
+      "input_size": [
+        224,
+        224
+      ],
+      "accuracy": 0.9842,
+      "macro_f1": 0.9725,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantvillage_apple",
+      "description": "IMHA (Interacting Multi-Head Attention, CVIP 2026; 1.7M params): residual-SE multi-scale CNN backbone + 4 entropy-guided attention heads refined over 3 iterations; PlantVillage Apple 4-class, test acc 98.4 %, macro-F1 97.3"
+    }
+  ]
+}

@@ -3,7 +3,7 @@ from .batch_predictor import BatchPredictor
 from .guarded_predictor import GuardedPredictor
 from .explainable_predictor import ExplainablePredictor
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 __author__ = "Subham Divakar"
 __all__ = [
     "Predictor",
