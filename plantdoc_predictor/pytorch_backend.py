@@ -122,7 +122,8 @@ class _LoopMobileExit(nn.Module):
 #
 # Interacting Multi-Head Attention (CVIP 2026): residual-SE multi-scale CNN
 # backbone + K entropy-guided attention heads refined over T iterations
-# (~1.7M params). Model code is imha.py (copied from the research repo).
+# (~1.7M params; 1.4.1+ bundles may instead carry
+# model.backbone = an ImageNet torchvision arch, e.g. ResNet50). Model code is imha.py (copied from the research repo).
 # The bundle carries format="imha_v1", the model config, classes and its eval
 # preprocessing (stretch to 224x224, [0, 1], mean 0 / std 1).
 # =========================================================================

@@ -165,9 +165,10 @@ The original model zoo, fine-tuned on the **PlantVillage 38-class** dataset (0.2
 |---|---|---|---|---|---|
 | PlantVillage (`plantvillage`) | `IMHA-PlantVillage-v1` | 38 | 5,425 | **98.2%** | 97.3 |
 | PlantVillage Apple (`plantvillage_apple`, **new**, default) | `IMHA-Apple-v1` | 4 | 316 | **98.4%** | 97.3 |
+| PlantDoc (`plantdoc`) | `IMHA-PlantDoc-v2` *(1.4.1, ResNet50 backbone)* | 27 | 252 | **63.5%** | 64.3 |
 | PlantDoc (`plantdoc`) | `IMHA-PlantDoc-v1` | 27 | 252 | 35.7% | 31.6 |
 
-> Single training run each (seed 42) of the PyTorch port. PlantVillage and Apple use a stratified 80/10/10 split; PlantDoc uses its official test split and drops `Tomato_two_spotted_spider_mites_leaf` (no test images), so `IMHA-PlantDoc-v1` predicts 27 of the 28 PlantDoc classes. It was trained from scratch on PlantDoc's ~2.3K images and is far behind `plantdoc_loopmnv4_m_v1` (69.8%); use that one for field photos.
+> Single training run each (seed 42) of the PyTorch port. PlantVillage and Apple use a stratified 80/10/10 split; PlantDoc uses its official test split and drops `Tomato_two_spotted_spider_mites_leaf` (no test images), so both PlantDoc IMHA models predict 27 of the 28 PlantDoc classes. `IMHA-PlantDoc-v1` was trained from scratch on PlantDoc's ~2.3K images (35.7%). `IMHA-PlantDoc-v2` *(1.4.1+)* swaps the custom CNN for an ImageNet-pretrained ResNet50 (layer2–4 fused at stride 8, still 28×28 tokens; 24.8M params, ~99 MB) and reaches 63.5% (top-3 90.5%). `plantdoc_loopmnv4_m_v1` (69.8%) is still the best for field photos.
 
 ```python
 from plantdoc_predictor import Predictor

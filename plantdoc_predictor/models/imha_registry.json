@@ -50,6 +50,21 @@
       "description": "IMHA (Interacting Multi-Head Attention, CVIP 2026; 1.7M params): residual-SE multi-scale CNN backbone + 4 entropy-guided attention heads refined over 3 iterations; PlantDoc 27-class (Tomato_two_spotted_spider_mites_leaf dropped: no test images), official test split, test acc 35.7 %, macro-F1 31.6, top-3 65.1 %; trained from scratch on PlantDoc only"
     },
     {
+      "name": "IMHA-PlantDoc-v2",
+      "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/imha_models/IMHA-PlantDoc-v2.pth",
+      "input_size": [
+        224,
+        224
+      ],
+      "accuracy": 0.6349,
+      "macro_f1": 0.6427,
+      "preprocessing": "bundle",
+      "file_type": "pth",
+      "framework": "pytorch",
+      "dataset": "plantdoc",
+      "description": "IMHA (Interacting Multi-Head Attention, CVIP 2026; 24.8M params): ImageNet-pretrained ResNet50 backbone (layer2-4 fused at stride 8) + 4 entropy-guided attention heads refined over 3 iterations; PlantDoc 27-class (Tomato_two_spotted_spider_mites_leaf dropped: no test images), official test split, test acc 63.5 %, macro-F1 64.3, top-3 90.5 %; needs plantdoc-predictor >= 1.4.1"
+    },
+    {
       "name": "IMHA-Apple-v1",
       "remote_model": "https://huggingface.co/sdmlai/plantdoc-predictor/resolve/main/imha_models/IMHA-Apple-v1.pth",
       "input_size": [

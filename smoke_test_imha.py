@@ -1,16 +1,16 @@
 """
 smoke_test_imha.py
 ------------------
-Smoke test for the IMHA models (v1.4.0): IMHA-PlantVillage-v1, IMHA-PlantDoc-v1, IMHA-Apple-v1 and the
-new `plantvillage_apple` dataset.
+Smoke test for the IMHA models (v1.4.1): IMHA-PlantVillage-v1, IMHA-PlantDoc-v1, IMHA-PlantDoc-v2 (ResNet50
+backbone, 1.4.1), IMHA-Apple-v1 and the `plantvillage_apple` dataset.
 
 Run from OUTSIDE the project directory after installing the wheel:
 
-    pip install dist/plantdoc_predictor-1.4.0-py3-none-any.whl
+    pip install dist/plantdoc_predictor-1.4.1-py3-none-any.whl
     cd C:\\Users\\Subham\\Desktop
     python "D:\\...\\smoke_test_imha.py"
 
-Downloads the three checkpoints on first run (~20 MB). Prints PASS / FAIL; exit code 1 if any test fails.
+Downloads the four checkpoints on first run (~120 MB). Prints PASS / FAIL; exit code 1 if any test fails.
 """
 
 import sys
@@ -25,6 +25,7 @@ results = []
 MODELS = {  # model -> (dataset key, number of classes)
     "IMHA-PlantVillage-v1": ("plantvillage", 38),
     "IMHA-PlantDoc-v1": ("plantdoc", 27),
+    "IMHA-PlantDoc-v2": ("plantdoc", 27),
     "IMHA-Apple-v1": ("plantvillage_apple", 4),
 }
 
@@ -51,7 +52,7 @@ REG = {m["name"]: m for m in load_model_registry()}
 
 
 def _version():
-    assert plantdoc_predictor.__version__ == "1.4.0", plantdoc_predictor.__version__
+    assert plantdoc_predictor.__version__ == "1.4.1", plantdoc_predictor.__version__
 
 
 def _models():
@@ -68,8 +69,8 @@ def _dataset():
     assert DATASETS["plantdoc"]["default_model"] == "plantdoc_loopmnv4_m_v1"
 
 
-check("version is 1.4.0", _version)
-check("3 IMHA models registered (pytorch, bundle, imha_models/)", _models)
+check("version is 1.4.1", _version)
+check("4 IMHA models registered (pytorch, bundle, imha_models/)", _models)
 check("dataset plantvillage_apple, other defaults unchanged", _dataset)
 
 print("\n[2] Load + predict (random PIL image)")

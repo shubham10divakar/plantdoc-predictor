@@ -3,7 +3,8 @@
 "IMHA: Entropy-Guided Iterative Multi-Head Interaction for Fine-Grained Plant
 Disease Detection" (Divakar & Priyadarshini). Copied unchanged from the PyTorch
 research repo (imha/models/backbone.py + imha/models/imha.py, merged into one
-file). Pure PyTorch, no timm. Input: (B,3,224,224) RGB in [0, 1], no mean/std.
+file). Pure PyTorch, no timm. Input: (B,3,224,224) RGB in [0, 1], no mean/std
+(pretrained torchvision backbones apply ImageNet normalisation inside the model).
 """
 from __future__ import annotations
 
@@ -79,6 +80,67 @@ class OptimizedBackbone(nn.Module):
         f2_up = F.interpolate(f2, size=size, mode="bilinear", align_corners=False)
         f3_up = F.interpolate(f3, size=size, mode="bilinear", align_corners=False)
         return torch.cat([f2_up, f3_up, f4], dim=1)
+
+
+# ImageNet-pretrained torchvision backbones (optional replacement for the CNN above), 1.4.1+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+# name -> (torchvision constructor, nodes at strides 8 / 16 / 32). The three maps are resized to
+# the stride-8 resolution and concatenated, so a 224 x 224 input again gives 28 x 28 = 784 tokens.
+PRETRAINED_BACKBONES = {
+    "ResNet18": ("resnet18", ("layer2", "layer3", "layer4")),
+    "ResNet34": ("resnet34", ("layer2", "layer3", "layer4")),
+    "ResNet50": ("resnet50", ("layer2", "layer3", "layer4")),
+    "ResNet101": ("resnet101", ("layer2", "layer3", "layer4")),
+    "DenseNet121": ("densenet121", ("features.denseblock2", "features.denseblock3", "features.norm5")),
+    "DenseNet169": ("densenet169", ("features.denseblock2", "features.denseblock3", "features.norm5")),
+    "DenseNet201": ("densenet201", ("features.denseblock2", "features.denseblock3", "features.norm5")),
+    "MobileNetV2": ("mobilenet_v2", ("features.6", "features.13", "features.18")),
+    "EfficientNetB0": ("efficientnet_b0", ("features.3", "features.5", "features.7")),
+    "ConvNeXtTiny": ("convnext_tiny", ("features.3", "features.5", "features.7")),
+    "ConvNeXtSmall": ("convnext_small", ("features.3", "features.5", "features.7")),
+}
+
+
+class PretrainedBackbone(nn.Module):
+    """torchvision CNN with the same multi-scale fusion as OptimizedBackbone. Inputs are RGB in
+    [0, 1]; ImageNet normalisation happens here. Bundles store weights=None: the trained
+    state_dict replaces every weight, so nothing is downloaded at load time."""
+
+    def __init__(self, arch: str = "ResNet50", weights: str | None = None, trainable: bool = True):
+        super().__init__()
+        import torchvision
+        from torchvision.models.feature_extraction import create_feature_extractor
+
+        if arch not in PRETRAINED_BACKBONES:
+            raise ValueError(f"Unknown backbone arch {arch!r}; choose 'custom' or one of {sorted(PRETRAINED_BACKBONES)}")
+        ctor, nodes = PRETRAINED_BACKBONES[arch]
+        w = "DEFAULT" if weights in ("imagenet", "DEFAULT", True) else None
+        self.arch, self.pretrained = arch, w is not None
+        net = getattr(torchvision.models, ctor)(weights=w)
+        self.body = create_feature_extractor(net, return_nodes={n: str(i) for i, n in enumerate(nodes)})
+        if not trainable:
+            for p in self.body.parameters():
+                p.requires_grad_(False)
+        self.register_buffer("mean", torch.tensor(IMAGENET_MEAN).view(1, 3, 1, 1), persistent=False)
+        self.register_buffer("std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
+        self.body.eval()
+        with torch.no_grad():
+            self.out_channels = sum(f.shape[1] for f in self.body(torch.zeros(1, 3, 64, 64)).values())
+
+    def forward(self, x):
+        feats = list(self.body((x - self.mean) / self.std).values())
+        size = feats[0].shape[-2:]
+        feats = [feats[0]] + [F.interpolate(f, size=size, mode="bilinear", align_corners=False) for f in feats[1:]]
+        return torch.cat(feats, dim=1)
+
+
+def build_backbone(arch: str = "custom", weights: str | None = None, trainable: bool = True) -> nn.Module:
+    """'custom' = the paper's Residual-SE CNN; otherwise a torchvision arch (PretrainedBackbone)."""
+    if arch in (None, "custom"):
+        return OptimizedBackbone()
+    return PretrainedBackbone(arch, weights=weights, trainable=trainable)
 
 
 # =========================================================================
@@ -185,6 +247,7 @@ class IMHANet(nn.Module):
         diversity_reduction: str = "mean",
         diversity_on: str = "last",
         dropout: float = 0.0,
+        backbone: dict | None = None,
     ):
         super().__init__()
         if variant not in VARIANTS:
@@ -199,7 +262,9 @@ class IMHANet(nn.Module):
         self.entropy_reduction, self.diversity_reduction = entropy_reduction, diversity_reduction
         self.diversity_on = diversity_on
 
-        self.backbone = OptimizedBackbone()
+        bb = backbone or {}  # None / {} = the paper's custom CNN (1.4.0 bundles)
+        self.backbone = build_backbone(bb.get("arch", "custom"), weights=bb.get("weights"),
+                                       trainable=bool(bb.get("trainable", True)))
         c = self.backbone.out_channels
         if variant == "baseline":
             head_dim = c
@@ -216,7 +281,9 @@ class IMHANet(nn.Module):
                 self.interaction = InteractionBlock(feature_dim)
         self.dropout = nn.Dropout(dropout) if dropout > 0 else nn.Identity()
         self.classifier = nn.Linear(head_dim, num_classes)
-        init_keras_(self)
+        for child in self.children():  # Keras init everywhere except pretrained weights
+            if not getattr(child, "pretrained", False):
+                init_keras_(child)
 
     def forward(self, x):
         """x: (B,3,H,W) in [0,1]. Returns dict(logits, aux_loss, ent_loss, div_loss,
